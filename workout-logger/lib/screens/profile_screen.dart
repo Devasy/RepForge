@@ -23,7 +23,9 @@ import '../services/ai/gemini_ai_service.dart';
 import '../services/interfaces/health_connect_service_interface.dart';
 import '../services/managers/readiness_manager.dart';
 import '../services/health_data_sync_service.dart';
+import '../services/mcp/mcp_activity.dart';
 import '../theme/app_theme.dart';
+import 'mcp/mcp_beta_screen.dart';
 import 'widgets/profile_sections.dart';
 import 'widgets/health_workout_import_card.dart';
 import 'widgets/langfuse_settings.dart';
@@ -427,6 +429,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
+    final mcp = context.watch<McpBetaController?>();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -498,6 +501,28 @@ class _ProfileScreenState extends State<ProfileScreen>
                 ),
                 const SizedBox(height: AppSpacing.md),
                 const AiSettingsSection(),
+                if (mcp != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.link),
+                      title: const Text('Desktop AI access (beta)'),
+                      subtitle: Text(
+                        mcp.pendingApprovals.isNotEmpty
+                            ? 'A desktop change is ready for review'
+                            : mcp.isActive
+                            ? 'Pairing is active'
+                            : 'Pair with an MCP client',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const McpBetaScreen(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 if (kDebugMode) ...[
                   const SizedBox(height: AppSpacing.md),
                   const DeveloperFeaturesSection(),

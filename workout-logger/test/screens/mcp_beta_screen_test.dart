@@ -1,0 +1,115 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:repforge/screens/mcp/mcp_beta_screen.dart';
+import 'package:repforge/services/mcp/mcp_activity.dart';
+
+import '../test_utils/mock_storage_service.dart';
+
+class _Controller extends McpBetaController {
+  @override
+  final activity = McpActivityStore(MockStorageService());
+  @override
+  String? pairingCode;
+  @override
+  bool get isActive => pairingCode != null;
+  @override
+  List<McpApproval> pendingApprovals = [];
+  final starts = <bool>[];
+  final decisions = <(String, bool)>[];
+
+  @override
+  Future<void> start({required bool saveActivity}) async {
+    starts.add(saveActivity);
+    pairingCode = 'private code';
+    notifyListeners();
+  }
+
+  @override
+  Future<void> stop() async {
+    pairingCode = null;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> decide(String approvalId, {required bool approve}) async {
+    decisions.add((approvalId, approve));
+    pendingApprovals = [];
+    notifyListeners();
+  }
+}
+
+Future<void> _mount(WidgetTester tester, _Controller controller) =>
+    tester.pumpWidget(
+      ChangeNotifierProvider<McpBetaController>.value(
+        value: controller,
+        child: const MaterialApp(home: McpBetaScreen()),
+      ),
+    );
+
+void main() {
+  testWidgets('pairing starts only after explicit consent', (tester) async {
+    tester.view.physicalSize = const Size(360, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = _Controller();
+    addTearDown(controller.dispose);
+    await _mount(tester, controller);
+    await tester.tap(find.text('Start pairing'));
+    await tester.pumpAndSettle();
+    expect(controller.starts, isEmpty);
+    expect(find.textContaining('model provider'), findsOneWidget);
+    await tester.ensureVisible(find.text('Save activity as a chat'));
+    await tester.tap(find.text('Save activity as a chat'));
+    await tester.tap(find.text('Allow and start'));
+    await tester.pumpAndSettle();
+    expect(controller.starts, [true]);
+    expect(find.text('Copy pairing code'), findsOneWidget);
+    await tester.tap(find.text('Stop pairing'));
+    await tester.pumpAndSettle();
+    expect(controller.isActive, isFalse);
+  });
+
+  testWidgets(
+    'approvals show the tool payload and require an explicit decision',
+    (tester) async {
+      final controller = _Controller()
+        ..pendingApprovals = [
+          McpApproval(
+            id: 'one',
+            tool: 'create_routine',
+            arguments: {'name': 'Pull day'},
+          ),
+        ];
+      addTearDown(controller.dispose);
+      await _mount(tester, controller);
+      await tester.tap(find.text('Review change'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Pull day'), findsOneWidget);
+      expect(controller.decisions, isEmpty);
+      await tester.tap(find.text('Decline change'));
+      await tester.pumpAndSettle();
+      expect(controller.decisions, [('one', false)]);
+    },
+  );
+
+  testWidgets('saved activity opens as a chat without a composer', (
+    tester,
+  ) async {
+    final controller = _Controller();
+    addTearDown(controller.dispose);
+    await controller.activity.record(
+      controller.activity.beginSession(),
+      title: 'Completed',
+      tool: 'get_training_programs',
+      details: {'name': 'Summer training'},
+    );
+    await _mount(tester, controller);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('MCP activity'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Summer training'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
+}

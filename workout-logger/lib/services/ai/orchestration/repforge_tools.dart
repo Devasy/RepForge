@@ -23,6 +23,7 @@ class RepForgeTool implements AgentTool {
   final ToolDefinition definition;
   static const writes = {
     'create_training_program',
+    'update_training_program',
     'follow_training_program',
     'create_routine',
     'update_routine',

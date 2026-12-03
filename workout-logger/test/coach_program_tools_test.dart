@@ -6,6 +6,7 @@ import 'package:repforge/services/ai/orchestration/repforge_tools.dart';
 import 'package:repforge/services/managers/pr_manager.dart';
 import 'package:repforge/services/managers/program_manager.dart';
 import 'package:repforge/services/workout_provider.dart';
+
 import 'test_utils/mock_storage_service.dart';
 import 'test_utils/mock_ml_service.dart';
 import 'test_utils/program_tool_fixture.dart';
@@ -40,29 +41,26 @@ void main() {
       tools.handleCall(
         FunctionCall('create_training_program', {'program': program}),
       );
-  test(
-    'full program is saved once with exact prescriptions, without changing followed plan',
-    () async {
-      final result = await create(programToolFixture());
-      expect(result['error'], isNull);
-      final programs = wp.programManager.programs;
-      expect(programs, hasLength(1));
-      expect(wp.programManager.followedProgram, isNull);
-      final slot = programs.single.weeks.first.days.first.exercises.single;
-      expect(
-        [slot.sets, slot.minReps, slot.maxReps, slot.restSeconds, slot.tempo],
-        [3, 8, 10, 90, '2-1-1'],
-      );
-      final repeated = await create(programToolFixture());
-      expect(repeated['program_id'], result['program_id']);
-      expect(wp.programManager.programs, hasLength(1));
-      await wp.programManager.saveProgram(
-        programs.single.copyWith(name: 'User edited'),
-      );
-      expect((await create(programToolFixture()))['error'], isNotNull);
-      expect(wp.programManager.programs.single.name, 'User edited');
-    },
-  );
+  test('full program is saved once with exact prescriptions, without changing followed plan', () async {
+    final result = await create(programToolFixture());
+    expect(result['error'], isNull);
+    final programs = wp.programManager.programs;
+    expect(programs, hasLength(1));
+    expect(wp.programManager.followedProgram, isNull);
+    final slot = programs.single.weeks.first.days.first.exercises.single;
+    expect(
+      [slot.sets, slot.minReps, slot.maxReps, slot.restSeconds, slot.tempo],
+      [3, 8, 10, 90, '2-1-1'],
+    );
+    final repeated = await create(programToolFixture());
+    expect(repeated['program_id'], result['program_id']);
+    expect(wp.programManager.programs, hasLength(1));
+    await wp.programManager.saveProgram(
+      programs.single.copyWith(name: 'User edited'),
+    );
+    expect((await create(programToolFixture()))['error'], isNotNull);
+    expect(wp.programManager.programs.single.name, 'User edited');
+  });
   test(
     'read tools expose real exercises and existing followed program',
     () async {
@@ -135,10 +133,44 @@ void main() {
     );
     expect(wp.programManager.followedProgram?.id, second);
   });
-  test('program creation and following are approval-protected writes', () {
+  test('updates keep the saved identity and reject a stale revision', () async {
+    final id = (await create(programToolFixture()))['program_id']! as String;
+    await wp.programManager.followProgram(id);
+    final read = await tools.handleCall(
+      FunctionCall('get_training_programs', {'program_id': id}),
+    );
+    final revision = read['revision'];
+    expect(revision, isA<String>());
+    final original = wp.programManager.programs.single;
+    Future<Map<String, Object?>> update(String name) => tools.handleCall(
+      FunctionCall('update_training_program', {
+        'program_id': id,
+        'expected_revision': revision,
+        'program': programToolFixture()..['name'] = name,
+      }),
+    );
+
+    final results = await Future.wait([
+      update('Updated plan'),
+      update('Conflicting plan'),
+    ]);
+    expect(results.first['success'], isTrue);
+    expect(results.last['error'], isNotNull);
+    final saved = wp.programManager.programs.single;
+    expect(saved.id, id);
+    expect(saved.createdAt, original.createdAt);
+    expect(saved.name, 'Updated plan');
+    expect(wp.programManager.followedProgram?.id, id);
+  });
+
+  test('program changes are approval-protected writes', () {
     expect(
       RepForgeTool.writes,
-      containsAll(['create_training_program', 'follow_training_program']),
+      containsAll([
+        'create_training_program',
+        'update_training_program',
+        'follow_training_program',
+      ]),
     );
   });
 }

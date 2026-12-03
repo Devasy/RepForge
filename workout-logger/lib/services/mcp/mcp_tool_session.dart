@@ -1,0 +1,273 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:ai_orchestration/ai_orchestration.dart';
+
+const _statusTool = 'repforge_get_operation';
+
+/// One authenticated desktop session. Only the phone can resolve its approvals.
+class McpToolSession {
+  final ToolRegistry registry;
+  final void Function() onApprovalsChanged;
+  final void Function(String tool, String title, JsonMap details) onActivity;
+  final Duration approvalTimeout;
+  final _sessionId = newIdentifier();
+  final _cancellation = CancellationToken();
+  final _operations = <String, _Operation>{};
+  final _applying = <Future<void>>{};
+
+  McpToolSession({
+    required this.registry,
+    required this.onApprovalsChanged,
+    required this.onActivity,
+    this.approvalTimeout = const Duration(minutes: 5),
+  });
+
+  List<ToolCall> get pendingApprovals => [
+    for (final operation in _operations.values)
+      if (operation.status == _OperationStatus.awaitingApproval) operation.call,
+  ];
+
+  Future<void> get writesSettled => Future.wait(_applying.toList());
+
+  List<JsonMap> listTools() {
+    if (_cancellation.isCancelled) return [];
+    return [
+      for (final tool in registry.definitions)
+        {
+          'name': tool.name,
+          'description': tool.effect == ToolEffect.write
+              ? '${tool.description} RepForge requires approval on the phone. '
+                    'Use repforge_get_operation to check the outcome after the user responds.'
+              : tool.description,
+          'inputSchema': _toJsonSchema(tool.arguments.definition),
+          'annotations': {'readOnlyHint': tool.effect == ToolEffect.read},
+        },
+      {
+        'name': _statusTool,
+        'description':
+            'Check a RepForge write by operation_id after the user '
+            'responds on the phone. Only applied means the update was saved.',
+        'inputSchema': {
+          'type': 'object',
+          'properties': {
+            'operation_id': {'type': 'string'},
+          },
+          'required': ['operation_id'],
+          'additionalProperties': false,
+        },
+        'annotations': {'readOnlyHint': true},
+      },
+    ];
+  }
+
+  Future<JsonMap> call(String name, JsonMap arguments) async {
+    if (_cancellation.isCancelled) return _error('This pairing has ended.');
+    if (name == _statusTool) {
+      final operation = _operations[arguments['operation_id']];
+      if (arguments.length != 1 || operation == null) {
+        return _error('Operation not found in this pairing.');
+      }
+      return operation.response;
+    }
+
+    final AgentTool tool;
+    final ToolCall call;
+    try {
+      tool = registry.require(name);
+      call = ToolCall(id: newIdentifier(), name: name, arguments: arguments);
+      tool.definition.arguments.validate(call.arguments);
+    } on OrchestrationException catch (error) {
+      return _error(error.message);
+    } catch (_) {
+      return _error('Invalid tool arguments.');
+    }
+
+    if (tool.definition.effect == ToolEffect.write) {
+      return _requestApproval(tool, call);
+    }
+    onActivity(name, 'Called', call.arguments);
+    final result = await _execute(tool, call);
+    if (_cancellation.isCancelled) return _error('This pairing has ended.');
+    onActivity(name, result['error'] == null ? 'Result' : 'Failed', result);
+    return _response(result, isError: result['error'] != null);
+  }
+
+  JsonMap _requestApproval(AgentTool tool, ToolCall call) {
+    for (final previous in _operations.values) {
+      if (previous.call.name == call.name &&
+          _sameWrite(previous.status) &&
+          canonicalJson(previous.call.arguments) ==
+              canonicalJson(call.arguments)) {
+        return previous.response;
+      }
+    }
+    if (_operations.length >= 64) {
+      return _error(
+        'This pairing reached its write limit. Start a new pairing.',
+      );
+    }
+    if (pendingApprovals.length >= 4) {
+      return _error(
+        'Review the pending changes in RepForge before proposing more.',
+      );
+    }
+    final operation = _Operation(tool, call);
+    _operations[call.id] = operation;
+    operation.timer = Timer(approvalTimeout, () {
+      operation.status = _OperationStatus.expired;
+      onActivity(call.name, 'Approval expired', {'operation_id': call.id});
+      onApprovalsChanged();
+    });
+    onActivity(call.name, 'Approval requested', {
+      'operation_id': call.id,
+      'arguments': call.arguments,
+    });
+    onApprovalsChanged();
+    return operation.response;
+  }
+
+  Future<void> decide(String id, {required bool approve}) async {
+    final operation = _operations[id];
+    if (_cancellation.isCancelled ||
+        operation == null ||
+        operation.status != _OperationStatus.awaitingApproval) {
+      return;
+    }
+    final call = operation.call;
+    operation.timer?.cancel();
+    operation.status = approve
+        ? _OperationStatus.applying
+        : _OperationStatus.declined;
+    onActivity(call.name, approve ? 'Approved' : 'Declined', {
+      'operation_id': id,
+    });
+    onApprovalsChanged();
+    if (!approve) return;
+
+    final applying = _apply(operation);
+    _applying.add(applying);
+    try {
+      await applying;
+    } finally {
+      _applying.remove(applying);
+    }
+  }
+
+  Future<void> _apply(_Operation operation) async {
+    final call = operation.call;
+    final result = await _execute(operation.tool, call);
+    operation.result = result;
+    operation.status = result['error'] == null
+        ? _OperationStatus.applied
+        : _OperationStatus.failed;
+    onActivity(call.name, result['error'] == null ? 'Applied' : 'Failed', {
+      'operation_id': call.id,
+      'result': result,
+    });
+    if (!_cancellation.isCancelled) onApprovalsChanged();
+  }
+
+  Future<JsonMap> _execute(AgentTool tool, ToolCall call) async {
+    try {
+      _cancellation.check();
+      final outcome = await tool.execute(
+        ToolContext(
+          threadId: _sessionId,
+          runId: call.id,
+          call: call,
+          cancellation: _cancellation,
+          deadline: DateTime.now().add(const Duration(seconds: 45)),
+        ),
+      );
+      if (outcome is ToolSuccess) return outcome.data;
+      return {'error': 'This tool could not complete from a desktop session.'};
+    } catch (_) {
+      return {'error': 'RepForge could not complete this tool call.'};
+    }
+  }
+
+  void close() {
+    if (_cancellation.isCancelled) return;
+    final pending = pendingApprovals;
+    _cancellation.cancel();
+    for (final operation in _operations.values) {
+      operation.timer?.cancel();
+      if (operation.status == _OperationStatus.applying) {
+        onActivity(operation.call.name, 'Disconnected during apply', {
+          'operation_id': operation.call.id,
+        });
+      }
+    }
+    _operations.clear();
+    for (final call in pending) {
+      onActivity(call.name, 'Disconnected', {'operation_id': call.id});
+    }
+    if (pending.isNotEmpty) onApprovalsChanged();
+  }
+}
+
+enum _OperationStatus {
+  awaitingApproval,
+  applying,
+  applied,
+  declined,
+  expired,
+  failed,
+}
+
+bool _sameWrite(_OperationStatus status) => switch (status) {
+  _OperationStatus.awaitingApproval ||
+  _OperationStatus.applying ||
+  _OperationStatus.applied => true,
+  _ => false,
+};
+
+class _Operation {
+  final AgentTool tool;
+  final ToolCall call;
+  _OperationStatus status = _OperationStatus.awaitingApproval;
+  Timer? timer;
+  JsonMap? result;
+
+  _Operation(this.tool, this.call);
+
+  JsonMap get response => _response({
+    'operation_id': call.id,
+    'status': status == _OperationStatus.awaitingApproval
+        ? 'awaiting_approval'
+        : status.name,
+    'result': ?result,
+  }, isError: status == _OperationStatus.failed);
+}
+
+JsonMap _error(String message) => _response({'error': message}, isError: true);
+
+JsonMap _response(JsonMap data, {bool isError = false}) => {
+  'content': [
+    {'type': 'text', 'text': jsonEncode(data)},
+  ],
+  'structuredContent': data,
+  if (isError) 'isError': true,
+};
+
+// Coach schemas use OpenAPI's nullable annotation. MCP uses JSON Schema.
+Object? _toJsonSchema(Object? value) {
+  if (value is List<Object?>) return value.map(_toJsonSchema).toList();
+  if (value is! JsonMap) return value;
+  final nullable = value['nullable'] == true;
+  return {
+    for (final entry in value.entries)
+      if (entry.key != 'nullable')
+        entry.key: switch (entry.key) {
+          'type' when nullable => [entry.value, 'null'],
+          'enum' when nullable => [...(entry.value! as List<Object?>), null],
+          'properties' => {
+            for (final property in (entry.value! as JsonMap).entries)
+              property.key: _toJsonSchema(property.value),
+          },
+          'items' => _toJsonSchema(entry.value),
+          _ => entry.value,
+        },
+  };
+}

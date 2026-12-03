@@ -23,6 +23,8 @@ import 'services/ai/observability/langfuse_service.dart';
 import 'services/ai/coach_tool_service.dart';
 import 'services/ai/orchestration/repforge_agents.dart';
 import 'services/ai/orchestration/app_checkpoint_store.dart';
+import 'services/mcp/mcp_activity.dart';
+import 'services/mcp/mcp_beta_controller.dart';
 import 'services/health_connect_service.dart';
 import 'services/health_data_sync_service.dart';
 import 'services/interfaces/storage_service_interface.dart';
@@ -273,6 +275,12 @@ class WorkoutLoggerApp extends StatelessWidget {
                     (_storageService as SqliteStorageService).databasePath,
                   )
                 : null,
+          ),
+        ),
+        ChangeNotifierProvider<McpBetaController>(
+          create: (ctx) => LiveMcpBetaController(
+            ctx.read<CoachToolService>(),
+            McpActivityStore(ctx.read<IStorageService>()),
           ),
         ),
       ],

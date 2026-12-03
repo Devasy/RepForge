@@ -45,6 +45,8 @@ dependencies:
   uuid: ^4.5.1
   intl: ^0.20.3
   http: ^1.2.1
+  basic_utils: ^5.8.2
+  crypto: ^3.0.8
   package_info_plus: ^10.2.2
 
   # Health Connect integration
