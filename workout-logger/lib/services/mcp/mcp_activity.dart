@@ -84,29 +84,53 @@ class McpActivityStore extends ChangeNotifier {
     required String title,
     required String tool,
     Object? details,
+  }) => _record(sessionId, title: title, tool: tool, details: details);
+
+  Future<void> recordLateWriteOutcome(
+    String sessionId, {
+    required String tool,
+    required String operationId,
+    required bool applied,
+  }) => _record(
+    sessionId,
+    title: applied ? 'Applied' : 'Failed',
+    tool: tool,
+    details: {'operation_id': operationId},
+    allowClosed: true,
+  );
+
+  Future<void> _record(
+    String sessionId, {
+    required String title,
+    required String tool,
+    Object? details,
+    bool allowClosed = false,
   }) => _serialize(() async {
     final secrets = _sessions[sessionId];
-    if (secrets == null) return;
+    final existing = _chats[sessionId];
+    if (_disposed || (secrets == null && (!allowClosed || existing == null))) {
+      return;
+    }
     final now = DateTime.now();
     final current =
-        _chats[sessionId] ??
+        existing ??
         Conversation(
           id: sessionId,
           kind: kind,
           title: 'MCP activity',
           createdAt: now,
         );
-    final safeTitle = _redact(title, secrets);
+    final safeTitle = _redact(title, secrets ?? const []);
     final preview = details == null
         ? ''
         : const JsonEncoder.withIndent('  ')
-              .convert(_safeValue(details, secrets));
+              .convert(_safeValue(details, secrets ?? const []));
     final message = ChatMessage(
       role: 'model',
       text: preview.isEmpty
           ? safeTitle
           : '$safeTitle\n${_limit(preview, _maxPreview)}',
-      toolCalls: [_redact(tool, secrets)],
+      toolCalls: [_redact(tool, secrets ?? const [])],
       timestamp: now,
     );
     final updated = current.copyWith(

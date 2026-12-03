@@ -47,6 +47,7 @@ void main() {
       registry: ToolRegistry([read, write]),
       onApprovalsChanged: () {},
       onActivity: (tool, title, _) => events.add('$tool:$title'),
+      toolTimeout: const Duration(milliseconds: 30),
     );
     addTearDown(session.close);
   });
@@ -126,4 +127,38 @@ void main() {
     await decision;
     expect(events, contains('write:Applied'));
   });
+
+  test('a stalled read returns a timeout error', () async {
+    final blocked = Completer<void>();
+    read.waitToFinish = blocked.future;
+    final reply = await session.call('read', {'value': 'waiting'});
+    expect(reply['isError'], isTrue);
+    expect(_data(reply)['error'], contains('timed out'));
+    blocked.complete();
+  });
+
+  test(
+    'a timed out write stays deduplicated and records its late result',
+    () async {
+      final blocked = Completer<void>();
+      write.waitToFinish = blocked.future;
+      const arguments = {'value': 'slow'};
+      final proposal = _data(await session.call('write', arguments));
+      final id = proposal['operation_id']! as String;
+      await session.decide(id, approve: true);
+      await session.writesSettled;
+      final status = _data(await session.call('write', arguments));
+      expect(status['status'], 'outcome_pending');
+      expect(status['operation_id'], id);
+      expect(write.runs, 1);
+      session.close();
+      blocked.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        events,
+        containsAllInOrder(['write:Outcome pending', 'write:Applied']),
+      );
+      expect(events, isNot(contains('write:Failed')));
+    },
+  );
 }

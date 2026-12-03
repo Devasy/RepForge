@@ -50,6 +50,19 @@ class LiveMcpBetaController extends McpBetaController
         final id = activityId;
         if (id != null) unawaited(_saveActivity(id, tool, title, details));
       },
+      onLateWriteOutcome: (tool, operationId, applied) {
+        final id = activityId;
+        if (id != null) {
+          activity
+              .recordLateWriteOutcome(
+                id,
+                tool: tool,
+                operationId: operationId,
+                applied: applied,
+              )
+              .ignore();
+        }
+      },
     );
     late final McpPairingServer server;
     server = McpPairingServer(
@@ -71,6 +84,7 @@ class LiveMcpBetaController extends McpBetaController
       _pairing = pairing;
       _changed();
     } catch (_) {
+      if (!identical(_server, server)) return;
       await server.stop();
       _endSession(server);
       rethrow;

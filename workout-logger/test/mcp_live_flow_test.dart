@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -68,6 +69,40 @@ try {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  for (final cancelled in [true, false]) {
+    test(
+      'pairing startup error is ${cancelled ? 'quiet after stop' : 'reported for the active attempt'}',
+      () async {
+        final resolution = Completer<InternetAddress>();
+        final storage = MockStorageService();
+        final provider = WorkoutProvider(
+          storage,
+          mlService: MockMLService(),
+          programManager: ProgramManager(storage),
+        );
+        addTearDown(provider.dispose);
+        final controller = LiveMcpBetaController(
+          CoachToolService(
+            workoutProvider: provider,
+            prManager: PRManager(storage),
+          ),
+          McpActivityStore(storage),
+          resolveAddress: () => resolution.future,
+        );
+        addTearDown(controller.dispose);
+        final attempt = controller.start(saveActivity: false);
+        final expected = expectLater(
+          attempt,
+          cancelled ? completes : throwsStateError,
+        );
+        if (cancelled) await controller.stop();
+        resolution.completeError(StateError('Address unavailable'));
+        await expected;
+        expect(controller.isActive, isFalse);
+      },
+    );
+  }
 
   test(
     'live pairing runs Coach reads and approved writes and saves activity',

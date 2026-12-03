@@ -11,16 +11,22 @@ class McpToolSession {
   final void Function() onApprovalsChanged;
   final void Function(String tool, String title, JsonMap details) onActivity;
   final Duration approvalTimeout;
+  final Duration toolTimeout;
+  final void Function(String tool, String operationId, bool applied)?
+  onLateWriteOutcome;
   final _sessionId = newIdentifier();
   final _cancellation = CancellationToken();
   final _operations = <String, _Operation>{};
   final _applying = <Future<void>>{};
+  int _runningReads = 0;
 
   McpToolSession({
     required this.registry,
     required this.onApprovalsChanged,
     required this.onActivity,
+    this.onLateWriteOutcome,
     this.approvalTimeout = const Duration(minutes: 5),
+    this.toolTimeout = const Duration(seconds: 15),
   });
 
   List<ToolCall> get pendingApprovals => [
@@ -86,8 +92,16 @@ class McpToolSession {
     if (tool.definition.effect == ToolEffect.write) {
       return _requestApproval(tool, call);
     }
+    if (_runningReads >= 8) {
+      return _error('Earlier reads are still running. Try again shortly.');
+    }
+    _runningReads++;
     onActivity(name, 'Called', call.arguments);
-    final result = await _execute(tool, call);
+    final execution = _execute(tool, call).whenComplete(() => _runningReads--);
+    final result = await execution.timeout(
+      toolTimeout,
+      onTimeout: () => {'error': 'RepForge tool timed out.'},
+    );
     if (_cancellation.isCancelled) return _error('This pairing has ended.');
     onActivity(name, result['error'] == null ? 'Result' : 'Failed', result);
     return _response(result, isError: result['error'] != null);
@@ -145,7 +159,14 @@ class McpToolSession {
     onApprovalsChanged();
     if (!approve) return;
 
-    final applying = _apply(operation);
+    final applying = _apply(operation).timeout(
+      toolTimeout,
+      onTimeout: () {
+        operation.status = _OperationStatus.outcomePending;
+        onActivity(call.name, 'Outcome pending', {'operation_id': id});
+        if (!_cancellation.isCancelled) onApprovalsChanged();
+      },
+    );
     _applying.add(applying);
     try {
       await applying;
@@ -157,14 +178,20 @@ class McpToolSession {
   Future<void> _apply(_Operation operation) async {
     final call = operation.call;
     final result = await _execute(operation.tool, call);
+    final wasTimedOut = operation.status == _OperationStatus.outcomePending;
+    final applied = result['error'] == null;
     operation.result = result;
-    operation.status = result['error'] == null
+    operation.status = applied
         ? _OperationStatus.applied
         : _OperationStatus.failed;
-    onActivity(call.name, result['error'] == null ? 'Applied' : 'Failed', {
-      'operation_id': call.id,
-      'result': result,
-    });
+    if (wasTimedOut && onLateWriteOutcome != null) {
+      onLateWriteOutcome!(call.name, call.id, applied);
+    } else {
+      onActivity(call.name, applied ? 'Applied' : 'Failed', {
+        'operation_id': call.id,
+        'result': result,
+      });
+    }
     if (!_cancellation.isCancelled) onApprovalsChanged();
   }
 
@@ -177,7 +204,7 @@ class McpToolSession {
           runId: call.id,
           call: call,
           cancellation: _cancellation,
-          deadline: DateTime.now().add(const Duration(seconds: 45)),
+          deadline: DateTime.now().add(toolTimeout),
         ),
       );
       if (outcome is ToolSuccess) return outcome.data;
@@ -210,6 +237,7 @@ class McpToolSession {
 enum _OperationStatus {
   awaitingApproval,
   applying,
+  outcomePending,
   applied,
   declined,
   expired,
@@ -219,6 +247,7 @@ enum _OperationStatus {
 bool _sameWrite(_OperationStatus status) => switch (status) {
   _OperationStatus.awaitingApproval ||
   _OperationStatus.applying ||
+  _OperationStatus.outcomePending ||
   _OperationStatus.applied => true,
   _ => false,
 };
@@ -234,9 +263,12 @@ class _Operation {
 
   JsonMap get response => _response({
     'operation_id': call.id,
-    'status': status == _OperationStatus.awaitingApproval
-        ? 'awaiting_approval'
-        : status.name,
+    'status': switch (status) {
+      _OperationStatus.awaitingApproval => 'awaiting_approval',
+      _OperationStatus.outcomePending => 'outcome_pending',
+      _ => status.name,
+    },
+    if (status == _OperationStatus.outcomePending) 'message': 'The result is still unknown. Check this operation again before requesting another write.',
     'result': ?result,
   }, isError: status == _OperationStatus.failed);
 }

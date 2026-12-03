@@ -6,6 +6,34 @@ import 'test_utils/mock_storage_service.dart';
 
 void main() {
   test(
+    'late writes update a closed chat without restoring a deleted chat',
+    () async {
+      final storage = MockStorageService();
+      final activity = McpActivityStore(storage);
+      addTearDown(activity.dispose);
+      final id = activity.beginSession();
+      await activity.record(
+        id,
+        title: 'Outcome pending',
+        tool: 'update_routine',
+      );
+      await activity.endSession(id);
+      Future<void> recordOutcome() => activity.recordLateWriteOutcome(
+        id,
+        tool: 'update_routine',
+        operationId: 'op-1',
+        applied: true,
+      );
+      await recordOutcome();
+      expect(activity.chats.single.messages.last.text, startsWith('Applied'));
+      expect(activity.chats.single.messages.last.text, contains('op-1'));
+      await activity.delete(id);
+      await recordOutcome();
+      expect(await storage.getConversation(id), isNull);
+    },
+  );
+
+  test(
     'retains concurrent activity and reloads it separately from Coach',
     () async {
       final storage = MockStorageService();

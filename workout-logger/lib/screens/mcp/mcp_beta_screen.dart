@@ -155,7 +155,6 @@ class _McpBetaScreenState extends State<McpBetaScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<McpBetaController>();
-    final code = controller.pairingCode;
     final approvals = controller.pendingApprovals;
     return Scaffold(
       appBar: AppBar(title: const Text('Desktop AI access (beta)')),
@@ -165,124 +164,175 @@ class _McpBetaScreenState extends State<McpBetaScreen> {
           child: ListView(
             padding: const EdgeInsets.all(AppSpacing.md),
             children: [
-              Text(
-                'Live pairing',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              const Text(
-                'Use RepForge in Codex, Claude Code, or Antigravity through '
-                'the desktop MCP companion. Keep RepForge open, the phone '
-                'screen awake, and both devices on the same Wi-Fi network.',
-              ),
-              const SizedBox(height: AppSpacing.md),
-              if (controller.isActive) ...[
-                const Text(
-                  'Pairing is active. Keep the code private. Stop pairing to '
-                  'disconnect the desktop and revoke its access.',
+              _McpPairingSection(
+                isActive: controller.isActive,
+                code: controller.pairingCode,
+                busy: _busy,
+                onStart: () => _start(controller),
+                onCopy: _copy,
+                onStop: () => _runConnectionAction(
+                  controller.stop,
+                  'Could not stop pairing. Try again.',
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  children: [
-                    if (code != null)
-                      FilledButton.icon(
-                        onPressed: _busy ? null : () => _copy(code),
-                        icon: const Icon(Icons.copy_outlined),
-                        label: const Text('Copy pairing code'),
-                      ),
-                    OutlinedButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _runConnectionAction(
-                              controller.stop,
-                              'Could not stop pairing. Try again.',
-                            ),
-                      child: const Text('Stop pairing'),
-                    ),
-                  ],
-                ),
-                if (code != null)
-                  const Padding(
-                    padding: EdgeInsets.only(top: AppSpacing.sm),
-                    child: Text(
-                      'On your desktop, set REPFORGE_MCP_PAIRING to the '
-                      'copied code before starting the MCP client.',
-                    ),
-                  ),
-              ] else
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: FilledButton.icon(
-                    onPressed: _busy ? null : () => _start(controller),
-                    icon: const Icon(Icons.link),
-                    label: Text(_busy ? 'Starting pairing…' : 'Start pairing'),
-                  ),
-                ),
-              if (approvals.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.lg),
-                Text(
-                  'Changes to review',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                for (final approval in approvals)
-                  ListTile(
-                    leading: const Icon(Icons.fact_check_outlined),
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(agentChangeTitle(approval.tool)),
-                    trailing: TextButton(
-                      onPressed: () => _review(controller, approval),
-                      child: const Text('Review change'),
-                    ),
-                  ),
-              ],
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                'Saved activity chats',
-                style: Theme.of(context).textTheme.titleLarge,
               ),
-              ListenableBuilder(
-                listenable: controller.activity,
-                builder: (context, _) {
-                  final activity = controller.activity;
-                  final chats = activity.chats;
-                  if (chats.isEmpty) {
-                    return const Padding(
-                      padding: EdgeInsets.only(top: AppSpacing.sm),
-                      child: Text('No saved MCP chats.'),
-                    );
-                  }
-                  return Column(
-                    children: [
-                      for (final chat in chats)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.chat_bubble_outline),
-                          title: Text(chat.title),
-                          subtitle: Text(
-                            _formatTimestamp(context, chat.createdAt),
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => _McpActivityChat(
-                                activity: activity,
-                                chatId: chat.id,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
+              if (approvals.isNotEmpty)
+                _McpApprovalsSection(
+                  approvals: approvals,
+                  onReview: (approval) => _review(controller, approval),
+                ),
+              _McpActivitySection(activity: controller.activity),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+class _McpPairingSection extends StatelessWidget {
+  const _McpPairingSection({
+    required this.isActive,
+    required this.code,
+    required this.busy,
+    required this.onStart,
+    required this.onCopy,
+    required this.onStop,
+  });
+
+  final bool isActive;
+  final String? code;
+  final bool busy;
+  final VoidCallback onStart;
+  final ValueChanged<String> onCopy;
+  final VoidCallback onStop;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('Live pairing', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: AppSpacing.sm),
+      const Text(
+        'Use RepForge in Codex, Claude Code, or Antigravity through '
+        'the desktop MCP companion. Keep RepForge open, the phone '
+        'screen awake, and both devices on the same Wi-Fi network.',
+      ),
+      const SizedBox(height: AppSpacing.md),
+      if (isActive) ...[
+        const Text(
+          'Pairing is active. Keep the code private. Stop pairing to '
+          'disconnect the desktop and revoke its access.',
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            if (code != null)
+              FilledButton.icon(
+                onPressed: busy ? null : () => onCopy(code!),
+                icon: const Icon(Icons.copy_outlined),
+                label: const Text('Copy pairing code'),
+              ),
+            OutlinedButton(
+              onPressed: busy ? null : onStop,
+              child: const Text('Stop pairing'),
+            ),
+          ],
+        ),
+        if (code != null)
+          const Padding(
+            padding: EdgeInsets.only(top: AppSpacing.sm),
+            child: Text(
+              'On your desktop, set REPFORGE_MCP_PAIRING to the '
+              'copied code before starting the MCP client.',
+            ),
+          ),
+      ] else
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FilledButton.icon(
+            onPressed: busy ? null : onStart,
+            icon: const Icon(Icons.link),
+            label: Text(busy ? 'Starting pairing…' : 'Start pairing'),
+          ),
+        ),
+    ],
+  );
+}
+
+class _McpApprovalsSection extends StatelessWidget {
+  const _McpApprovalsSection({required this.approvals, required this.onReview});
+
+  final List<McpApproval> approvals;
+  final ValueChanged<McpApproval> onReview;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: AppSpacing.lg),
+      Text('Changes to review', style: Theme.of(context).textTheme.titleLarge),
+      for (final approval in approvals)
+        ListTile(
+          leading: const Icon(Icons.fact_check_outlined),
+          contentPadding: EdgeInsets.zero,
+          title: Text(agentChangeTitle(approval.tool)),
+          trailing: TextButton(
+            onPressed: () => onReview(approval),
+            child: const Text('Review change'),
+          ),
+        ),
+    ],
+  );
+}
+
+class _McpActivitySection extends StatelessWidget {
+  const _McpActivitySection({required this.activity});
+
+  final McpActivityStore activity;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: AppSpacing.lg),
+      Text(
+        'Saved activity chats',
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
+      ListenableBuilder(
+        listenable: activity,
+        builder: (context, _) {
+          final chats = activity.chats;
+          if (chats.isEmpty) {
+            return const Padding(
+              padding: EdgeInsets.only(top: AppSpacing.sm),
+              child: Text('No saved MCP chats.'),
+            );
+          }
+          return Column(
+            children: [
+              for (final chat in chats)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.chat_bubble_outline),
+                  title: Text(chat.title),
+                  subtitle: Text(_formatTimestamp(context, chat.createdAt)),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          _McpActivityChat(activity: activity, chatId: chat.id),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    ],
+  );
 }
 
 class _McpActivityChat extends StatelessWidget {
