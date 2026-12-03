@@ -17,7 +17,7 @@ class ProgramManager extends ChangeNotifier {
   final Uuid _uuid = const Uuid();
 
   List<TrainingProgram> _programs = [];
-  Future<void> _programWrites = Future.value();
+  Future<void>? _programWrites;
   String? _followedProgramId;
   static const _followedKey = 'programs.followedId';
 
@@ -105,11 +105,17 @@ class ProgramManager extends ChangeNotifier {
   // ==================== CRUD ====================
 
   Future<T> _queueProgramWrite<T>(Future<T> Function() write) {
-    final result = _programWrites.then((_) => write());
-    _programWrites = result.then<void>(
-      (_) => null,
-      onError: (Object _, StackTrace _) => null,
+    final result = _programWrites?.then((_) => write()) ?? write();
+    late final Future<void> pending;
+    void clearQueue() {
+      if (identical(_programWrites, pending)) _programWrites = null;
+    }
+
+    pending = result.then<void>(
+      (_) => clearQueue(),
+      onError: (Object _, StackTrace _) => clearQueue(),
     );
+    _programWrites = pending;
     return result;
   }
 
