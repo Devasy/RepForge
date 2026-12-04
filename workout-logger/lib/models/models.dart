@@ -1393,6 +1393,7 @@ class ChatMessage {
   final String? imageBytesBase64;
   final String? imageMimeType;
   final WebSearchResult? webSearch;
+  final String? dashboardJson;
 
   ChatMessage({
     String? id,
@@ -1403,6 +1404,7 @@ class ChatMessage {
     this.imageBytesBase64,
     this.imageMimeType,
     this.webSearch,
+    this.dashboardJson,
   }) : id = id ?? _uuid.v4(),
        timestamp = timestamp ?? DateTime.now();
 
@@ -1415,6 +1417,7 @@ class ChatMessage {
     if (imageBytesBase64 != null) 'imageBytesBase64': imageBytesBase64,
     if (imageMimeType != null) 'imageMimeType': imageMimeType,
     if (webSearch != null) 'webSearch': webSearch!.toJson(),
+    if (dashboardJson != null) 'dashboardJson': dashboardJson,
   };
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
@@ -1425,6 +1428,7 @@ class ChatMessage {
     toolCalls: (json['toolCalls'] as List?)?.cast<String>(),
     imageBytesBase64: json['imageBytesBase64'] as String?,
     imageMimeType: json['imageMimeType'] as String?,
+    dashboardJson: json['dashboardJson'] as String?,
     webSearch: json['webSearch'] == null
         ? null
         : WebSearchResult.fromJson(
@@ -1440,8 +1444,12 @@ class ChatMessage {
     Object? imageBytesBase64 = _sentinel,
     Object? imageMimeType = _sentinel,
     Object? webSearch = _sentinel,
+    Object? dashboardJson = _sentinel,
   }) => ChatMessage(
     id: id,
+    dashboardJson: dashboardJson == _sentinel
+        ? this.dashboardJson
+        : dashboardJson as String?,
     webSearch: webSearch == _sentinel
         ? this.webSearch
         : webSearch as WebSearchResult?,
@@ -1464,7 +1472,7 @@ class ChatMessage {
 class Conversation {
   final String id;
   final String title;
-  final String kind; // 'coach' | 'optimizer'
+  final String kind; // 'coach' | 'optimizer' | 'mcp'
   final DateTime createdAt;
   final DateTime updatedAt;
   final List<ChatMessage> messages;

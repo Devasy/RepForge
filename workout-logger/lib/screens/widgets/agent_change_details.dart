@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 import '../../models/models.dart';
 import '../../utils/program_weekday.dart';
 import '../../services/workout_provider.dart';
@@ -30,7 +31,8 @@ class AgentChangeDetails extends StatelessWidget {
         'Follow $target.\n${prior == null ? 'No program is currently followed.' : 'Replace followed program: $prior.'}\nSaved plans, completed days and any in-progress workout are kept.',
       );
     }
-    if (tool != 'create_training_program') {
+    final isUpdate = tool == 'update_training_program';
+    if (tool != 'create_training_program' && !isUpdate) {
       return Text(
         arguments.entries
             .where((e) => e.value != null)
@@ -54,14 +56,27 @@ class AgentChangeDetails extends StatelessWidget {
         'This program proposal is incomplete. Ask the coach to correct it before saving.',
       );
     }
-    return _ProgramPreview(plan: plan, provider: provider);
+    final programId = arguments['program_id'];
+    final current = isUpdate && programId is String
+        ? provider?.programManager.getProgramById(programId)
+        : null;
+    return _ProgramPreview(
+      plan: plan,
+      provider: provider,
+      updateTarget: isUpdate ? current?.name ?? programId?.toString() : null,
+    );
   }
 }
 
 class _ProgramPreview extends StatelessWidget {
-  const _ProgramPreview({required this.plan, required this.provider});
+  const _ProgramPreview({
+    required this.plan,
+    required this.provider,
+    this.updateTarget,
+  });
   final TrainingProgram plan;
   final WorkoutProvider? provider;
+  final String? updateTarget;
 
   @override
   Widget build(BuildContext context) {
@@ -69,8 +84,14 @@ class _ProgramPreview extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(plan.name, style: Theme.of(context).textTheme.titleMedium),
-        Text('${plan.totalWeeks} weeks · Save as a new program'),
-        const Text('Your followed program will not change.'),
+        Text(
+          '${plan.totalWeeks} weeks · ${updateTarget == null ? 'Save as a new program' : 'Update $updateTarget'}',
+        ),
+        Text(
+          updateTarget == null
+              ? 'Your followed program will not change.'
+              : 'Your followed program selection will stay the same.',
+        ),
         if (plan.description != null) Text(plan.description!),
         for (final phase in plan.phases)
           Padding(

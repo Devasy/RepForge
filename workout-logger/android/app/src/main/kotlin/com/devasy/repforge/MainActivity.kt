@@ -2,13 +2,24 @@ package com.devasy.repforge
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.net.Inet4Address
 
 class MainActivity : FlutterFragmentActivity() {
     private var permissionResult: MethodChannel.Result? = null
+    private var localNetworkResult: MethodChannel.Result? = null
+
+    private companion object {
+        const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
+        const val LOCAL_NETWORK_REQUEST = 9043
+    }
+
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -47,6 +58,58 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "repforge/mcp_pairing")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "setKeepScreenOn") {
+                    val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                    if (call.arguments == true) {
+                        window.addFlags(flag)
+                    } else {
+                        window.clearFlags(flag)
+                    }
+                    result.success(null)
+                } else if (call.method != "requestLanAddress") {
+                    result.notImplemented()
+                } else if (
+                    Build.VERSION.SDK_INT < 37 ||
+                    applicationInfo.targetSdkVersion < 37 ||
+                    checkSelfPermission(LOCAL_NETWORK_PERMISSION) == PackageManager.PERMISSION_GRANTED
+                ) {
+                    respondWithLanAddress(result)
+                } else if (localNetworkResult != null) {
+                    result.error("permission_pending", "A local network request is pending", null)
+                } else {
+                    localNetworkResult = result
+                    requestPermissions(arrayOf(LOCAL_NETWORK_PERMISSION), LOCAL_NETWORK_REQUEST)
+                }
+            }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun respondWithLanAddress(result: MethodChannel.Result) {
+        val manager = getSystemService(ConnectivityManager::class.java)
+        if (manager == null) {
+            result.success(null)
+            return
+        }
+        val preferred = manager.activeNetwork
+        val networks = (listOfNotNull(preferred) + manager.allNetworks).distinct()
+        val address = networks.asSequence()
+            .filter { network ->
+                val capabilities = manager.getNetworkCapabilities(network)
+                capabilities != null &&
+                    !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                    (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
+            }
+            .flatMap { network ->
+                manager.getLinkProperties(network)?.linkAddresses.orEmpty().asSequence()
+            }
+            .map { it.address }
+            .filterIsInstance<Inet4Address>()
+            .firstOrNull { it.isSiteLocalAddress || it.isLinkLocalAddress }
+        result.success(address?.hostAddress)
     }
 
     override fun onRequestPermissionsResult(
@@ -59,6 +122,15 @@ class MainActivity : FlutterFragmentActivity() {
                     RestAlertReceiver.notificationsAllowed(this)
             )
             permissionResult = null
+        }
+        if (requestCode == LOCAL_NETWORK_REQUEST) {
+            val result = localNetworkResult ?: return
+            localNetworkResult = null
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                respondWithLanAddress(result)
+            } else {
+                result.error("permission_denied", "Local network access is required to pair", null)
+            }
         }
     }
 }

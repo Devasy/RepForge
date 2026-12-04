@@ -5,8 +5,10 @@
 // by RoutineManager, TargetManager, etc.
 
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
+
 import '../../models/models.dart';
 import '../interfaces/storage_service_interface.dart';
 
@@ -15,6 +17,7 @@ class ProgramManager extends ChangeNotifier {
   final Uuid _uuid = const Uuid();
 
   List<TrainingProgram> _programs = [];
+  Future<void>? _programWrites;
   String? _followedProgramId;
   static const _followedKey = 'programs.followedId';
 
@@ -101,7 +104,37 @@ class ProgramManager extends ChangeNotifier {
 
   // ==================== CRUD ====================
 
-  Future<void> saveProgram(TrainingProgram program) async {
+  Future<T> _queueProgramWrite<T>(Future<T> Function() write) {
+    final result = _programWrites?.then((_) => write()) ?? write();
+    late final Future<void> pending;
+    void clearQueue() {
+      if (identical(_programWrites, pending)) _programWrites = null;
+    }
+
+    pending = result.then<void>(
+      (_) => clearQueue(),
+      onError: (Object _, StackTrace _) => clearQueue(),
+    );
+    _programWrites = pending;
+    return result;
+  }
+
+  Future<void> saveProgram(TrainingProgram program) =>
+      _queueProgramWrite(() => _saveProgram(program));
+
+  Future<bool> updateProgramIfCurrent(
+    String id,
+    TrainingProgram? Function(TrainingProgram current) update,
+  ) => _queueProgramWrite(() async {
+    final current = getProgramById(id);
+    if (current == null) return false;
+    final next = update(current);
+    if (next == null) return false;
+    await _saveProgram(next);
+    return true;
+  });
+
+  Future<void> _saveProgram(TrainingProgram program) async {
     await _storage.saveTrainingProgram(program);
     final idx = _programs.indexWhere((p) => p.id == program.id);
     if (idx >= 0) {
@@ -133,13 +166,13 @@ class ProgramManager extends ChangeNotifier {
     return program;
   }
 
-  Future<void> deleteProgram(String id) async {
+  Future<void> deleteProgram(String id) => _queueProgramWrite(() async {
     // Clear the persisted choice first so recreating this ID cannot silently follow it.
     if (_followedProgramId == id) await followProgram(null);
     await _storage.deleteTrainingProgram(id);
     _programs.removeWhere((p) => p.id == id);
     notifyListeners();
-  }
+  });
 
   // ==================== IMPORT / EXPORT ====================
 

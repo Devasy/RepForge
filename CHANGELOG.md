@@ -4,6 +4,19 @@ User-facing changes. Follow [the changelog format](docs/changelog-format.md).
 
 ## [Unreleased]
 
+## [2.2.6]
+
+### Features added
+
+- Pair RepForge with Codex, Claude Code, or Antigravity through the desktop MCP companion. Use your live workout history and available Health Connect data for analysis without exporting a backup.
+- Ask Coach or a paired desktop assistant to revise a saved training program. Preview the proposed plan on your phone before approval, with completed workouts kept linked to the program.
+- Find saved desktop sessions in AI Coach history without an app AI key. Read reports and interactive charts with no message box, and expand tool activity when you need the details.
+
+### Known limitations
+
+- Desktop pairing is an opt-in Android beta. It requires the companion and a shared local network. A session ends when you stop it, when RepForge goes into the background, or after two hours.
+- Health Connect results depend on your device data, granted permissions, and available history. Advanced database queries may be unavailable while the local database is busy.
+
 ## [2.2.5]
 
 ### Changes

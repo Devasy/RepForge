@@ -1,6 +1,8 @@
 import 'dart:convert';
+
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:uuid/uuid.dart';
+
 import '../../models/models.dart';
 import '../workout_provider.dart';
 
@@ -12,6 +14,7 @@ class CoachProgramTools {
     'get_training_programs',
     'get_program_exercises',
     'create_training_program',
+    'update_training_program',
     'follow_training_program',
   };
 
@@ -107,6 +110,18 @@ class CoachProgramTools {
       ),
     ),
     FunctionDeclaration(
+      'update_training_program',
+      'Propose changes to an existing saved program for in-app approval. Read get_training_programs with its exact program_id first and pass its revision as expected_revision. Supply the full revised program with the existing week numbers and day IDs preserved so logged progress stays linked. Use create_training_program to create a separate plan.',
+      Schema.object(
+        properties: {
+          'program_id': Schema.string(),
+          'expected_revision': Schema.string(),
+          'program': programSchema,
+        },
+        requiredProperties: ['program_id', 'expected_revision', 'program'],
+      ),
+    ),
+    FunctionDeclaration(
       'follow_training_program',
       'Propose following an existing saved program, separately approved by the user. Read get_training_programs first. Include its currently followed ID (or null) to prevent overwriting a choice changed since the proposal. Does not discard an in-progress workout or reset completed days.',
       Schema.object(
@@ -144,6 +159,7 @@ class CoachProgramTools {
         return {
           'followed_program_id': manager.followedProgram?.id,
           'program': plan.toJson(),
+          'revision': _revision(plan),
         };
       }
       return {
@@ -163,8 +179,7 @@ class CoachProgramTools {
     if (call.name == 'follow_training_program') {
       if (!call.args.containsKey('expected_followed_program_id')) {
         return {
-          'error':
-              'Read the current followed program and include expected_followed_program_id.',
+          'error': 'Read the current followed program and include expected_followed_program_id.',
         };
       }
       final expected = call.args['expected_followed_program_id'];
@@ -174,8 +189,7 @@ class CoachProgramTools {
       }
       if (manager.followedProgram?.id != expected) {
         return {
-          'error':
-              'The followed program changed since this proposal. Read saved programs and request approval again.',
+          'error': 'The followed program changed since this proposal. Read saved programs and request approval again.',
         };
       }
       try {
@@ -183,8 +197,7 @@ class CoachProgramTools {
         return {'success': true, 'program_id': id, 'followed': true};
       } catch (_) {
         return {
-          'error':
-              'Could not follow program. No confirmed switch; please try again.',
+          'error': 'Could not follow program. No confirmed switch; please try again.',
         };
       }
     }
@@ -199,6 +212,9 @@ class CoachProgramTools {
         'isImported': false,
       });
       _validate(program);
+      if (call.name == 'update_training_program') {
+        return await _updateProgram(call, program);
+      }
       // Content identity makes retries idempotent without changing user-owned edits.
       final content = program.toJson()
         ..remove('id')
@@ -210,8 +226,7 @@ class CoachProgramTools {
       return {'error': e.message};
     } catch (_) {
       return {
-        'error':
-            'Invalid program. Provide complete weeks, days and exercise prescriptions.',
+        'error': 'Invalid program. Provide complete weeks, days and exercise prescriptions.',
       };
     }
     final existing = manager.getProgramById(program.id);
@@ -220,8 +235,7 @@ class CoachProgramTools {
       final proposed = program.toJson()..remove('createdAt');
       if (jsonEncode(saved) != jsonEncode(proposed)) {
         return {
-          'error':
-              'This plan was already saved and edited. Existing edits were preserved; propose a distinctly named new plan.',
+          'error': 'This plan was already saved and edited. Existing edits were preserved; propose a distinctly named new plan.',
         };
       }
       return {
@@ -242,9 +256,61 @@ class CoachProgramTools {
       };
     } catch (_) {
       return {
-        'error':
-            'Could not save program. Existing programs are unchanged; please try again.',
+        'error': 'Could not save program. Existing programs are unchanged; please try again.',
       };
+    }
+  }
+
+  static String _revision(TrainingProgram program) =>
+      const Uuid().v5(Namespace.url.value, jsonEncode(program.toJson()));
+
+  Future<Map<String, Object?>> _updateProgram(
+    FunctionCall call,
+    TrainingProgram proposed,
+  ) async {
+    final id = call.args['program_id'];
+    final revision = call.args['expected_revision'];
+    if (id is! String || revision is! String) {
+      return {
+        'error': 'Read the saved program and include its ID and revision.',
+      };
+    }
+    final manager = provider.programManager;
+    try {
+      final applied = await manager.updateProgramIfCurrent(id, (current) {
+        if (_revision(current) != revision) return null;
+        final proposedDays = {
+          for (final week in proposed.weeks)
+            for (final day in week.days) (week.weekNumber, day.id),
+        };
+        final removesDay = current.weeks.any(
+          (week) => week.days.any(
+            (day) => !proposedDays.contains((week.weekNumber, day.id)),
+          ),
+        );
+        if (removesDay) {
+          throw const FormatException(
+            'Keep existing week numbers and day IDs to preserve workout links.',
+          );
+        }
+        return current.copyWith(
+          name: proposed.name,
+          description: proposed.description,
+          totalWeeks: proposed.totalWeeks,
+          phases: proposed.phases,
+          weeks: proposed.weeks,
+        );
+      });
+      if (!applied) {
+        return {
+          'error': 'The saved program changed or was deleted. Read it again before proposing changes.',
+        };
+      }
+      return {'success': true, 'program_id': id, 'name': proposed.name};
+    } on FormatException catch (error) {
+      return {'error': error.message};
+    } catch (_) {
+      return {'error': 'Could not save the program update. Please try again.'};
     }
   }
 

@@ -147,7 +147,7 @@
     <div class="header">
       <div class="badge">Open Source & Privacy First</div>
       <h1>RepForge Privacy Policy</h1>
-      <div class="meta">Last Updated: September 11, 2026 &bull; Effective Date: September 11, 2026</div>
+      <div class="meta">Last updated December 4, 2026 &bull; Effective with RepForge 2.2.6</div>
     </div>
 
     <p>RepForge is an open-source, privacy-first workout logging application developed by Devasy Patel. This Privacy Policy outlines how your data is treated when using the RepForge mobile app.</p>
@@ -155,8 +155,8 @@
     <h2>1. Core Principle: Local-First Architecture</h2>
     <ul>
       <li><strong>No Account Required:</strong> You are not required to create an account, log in, or provide personal identity details to use RepForge.</li>
-      <li><strong>Local Storage:</strong> All workout sessions, routines, personal records (PRs), analytics, and preferences are stored exclusively on your device in a local SQLite database.</li>
-      <li><strong>No Developer Servers:</strong> We do not operate developer servers or centralized databases. Your workout data stays securely on your device.</li>
+      <li><strong>Local storage:</strong> RepForge keeps workout sessions, routines, personal records, analytics, and preferences in the app's local storage.</li>
+      <li><strong>No developer servers:</strong> We do not operate a workout-data backend or cloud sync service. Optional integrations send the information described below.</li>
     </ul>
 
     <h2>2. Health Connect Integration (Android Health Connect)</h2>
@@ -181,7 +181,7 @@
         </tr>
         <tr>
           <td><code>READ_SLEEP</code></td>
-          <td>Reads sleep duration and stages to compute your daily readiness score.</td>
+          <td>Reads sleep duration and stages for readiness and health and workout analysis.</td>
         </tr>
         <tr>
           <td><code>READ_HEART_RATE</code> / <code>READ_RESTING_HEART_RATE</code></td>
@@ -191,13 +191,17 @@
           <td><code>READ_HEART_RATE_VARIABILITY</code></td>
           <td>Reads HRV data to compute physiological readiness for training.</td>
         </tr>
+        <tr>
+          <td><code>READ_HEALTH_DATA_HISTORY</code></td>
+          <td>Extends the date range for permitted health and workout records on supported devices.</td>
+        </tr>
       </tbody>
     </table>
 
     <div class="callout">
       <strong>Health Connect Privacy Guarantees:</strong>
       <ul>
-        <li>Health Connect data is processed strictly on-device. It is never transmitted to external servers.</li>
+        <li>RepForge processes Health Connect data locally by default. If you use an optional AI feature or start a desktop pairing session, the selected assistant may receive relevant health and workout data as described below.</li>
         <li>Health data is never sold, licensed, or shared with data brokers, advertisers, or credit/insurance agencies.</li>
         <li>You can revoke or modify these permissions at any time in Android Settings &rarr; Health Connect.</li>
       </ul>
@@ -207,8 +211,15 @@
     <p>RepForge includes an optional AI Coach and Routine Optimizer powered by Google Gemini API:</p>
     <ul>
       <li><strong>Completely Optional:</strong> This feature is dormant unless you explicitly opt in and enter your personal Gemini API key under <strong>Settings &rarr; AI Settings</strong>.</li>
-      <li><strong>Direct HTTPS Connection:</strong> Prompts and requested workout context are transmitted directly from your device to Google Gemini API servers over encrypted HTTPS. RepForge operates no intermediary server.</li>
+      <li><strong>Direct HTTPS connection:</strong> Prompts and relevant context, which may include workout history or available Health Connect results, are sent directly from your device to Google Gemini over encrypted HTTPS.</li>
       <li>Data sent to Google is subject to <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google's Privacy Policy</a>.</li>
+    </ul>
+    <h3>Desktop AI access (MCP beta)</h3>
+    <ul>
+      <li><strong>Explicit consent:</strong> Start a session in <strong>Profile &rarr; Desktop AI access (beta)</strong> to let the paired computer use the Coach tools. Depending on the data and permissions in your app, results can include workouts, routines, programs, sleep, heart rate, and recovery information. RepForge asks for approval on your phone before applying proposed changes.</li>
+      <li><strong>Local encrypted connection:</strong> The desktop companion connects over an encrypted connection on your local network and verifies the phone's certificate fingerprint. On supported Android versions RepForge asks for local network permission when you start pairing. Keep the temporary pairing code private. Stop pairing to revoke access. The session also expires after two hours or when RepForge moves to the background.</li>
+      <li><strong>Your chosen assistant:</strong> The desktop assistant may send tool inputs or results to its model provider. Check the assistant and provider's terms for how they use, retain, or delete information they receive.</li>
+      <li><strong>Optional activity chats:</strong> If you select <strong>Save activity as a chat</strong>, RepForge stores tool calls, result previews, approval decisions, and reports the desktop assistant explicitly sends. View or delete the stored chat from AI Coach history or the desktop AI access screen.</li>
     </ul>
 
     <h2>4. Third-Party Trackers & Advertising</h2>
@@ -221,7 +232,7 @@
     <h2>5. Data Retention, Export & Deletion</h2>
     <ul>
       <li><strong>Data Portability:</strong> Export a full JSON backup of all your workouts at any time in <strong>Settings &rarr; Backup & Restore &rarr; Export</strong>.</li>
-      <li><strong>Complete Deletion:</strong> Clear your data anytime inside the app, clear app storage in Android Settings, or uninstall the app. Since data is local, uninstalling permanently deletes all stored data.</li>
+      <li><strong>Local deletion:</strong> Clear RepForge's app storage in Android Settings or uninstall the app. Manage any exported copies, Health Connect records, or copies received by your chosen assistant where they are stored.</li>
     </ul>
 
     <h2>6. Contact & Source Code</h2>

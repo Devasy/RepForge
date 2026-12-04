@@ -28,7 +28,15 @@ RepForge helps you record what you did, see what changed, and decide what to do 
 | Keep a plan you can actually follow | Build routines and multi-week training programs, then use your saved history to guide progression. |
 | Bring health and training together | Connect Android Health Connect for supported workout and health data, including sleep and heart-rate context. Availability depends on permissions and your data sources. |
 | Understand your own records | Ask the optional Gemini coach to retrieve training history, investigate a trend, and present an explanation or chart. |
-| Keep control of your data | Store records on-device and export/import backups. AI features are optional and require your own API key. |
+| Keep control of your data | Store records on-device and export/import backups. The optional built-in Coach uses your own Gemini API key. |
+
+### Connect a desktop assistant with MCP (beta)
+
+Open **Profile → Desktop AI access (beta)** on Android and start a pairing session. Keep RepForge in the foreground and connect your computer to the same local network. Use the temporary pairing code with the [RepForge desktop companion](tools/repforge-mcp/README.md) to connect Codex, Claude Code, or Antigravity. The companion uses the desktop assistant's model configuration, so this feature has no RepForge Gemini key requirement.
+
+The paired assistant can request the same tools and data the RepForge Coach can access, including available Health Connect data. The assistant may send tool results to its model provider. RepForge asks for approval on the phone before applying changes to programs, routines, or exercises. After approving a proposal, ask the assistant to check the operation status if it has paused.
+
+Enable **Save activity as a chat** during pairing to keep a local, read-only record of tool calls, result previews, and decisions. You can open and delete the record from the MCP settings screen. Stop pairing to revoke the code and clear unapproved changes. Pairing also ends when RepForge goes into the background or the two-hour session expires.
 
 ### See it in action
 

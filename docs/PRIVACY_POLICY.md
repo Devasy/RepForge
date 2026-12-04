@@ -1,7 +1,8 @@
 # Privacy Policy for RepForge
 
-**Last Updated: September 11, 2026**  
-**Effective Date: September 11, 2026**
+**Last updated: December 4, 2026**
+
+**Effective with RepForge 2.2.6**
 
 RepForge ("we", "our", or "the app") is developed by Devasy Patel as an open-source, privacy-first workout logging application. This Privacy Policy explains our practices regarding the collection, use, disclosure, and safeguarding of your information when you use the RepForge mobile application.
 
@@ -11,8 +12,8 @@ RepForge ("we", "our", or "the app") is developed by Devasy Patel as an open-sou
 
 RepForge is designed with an offline-first, privacy-by-design architecture:
 - **No Account Required:** You do not need to create an account, log in, or provide an email address to use RepForge.
-- **Local Storage:** All workout logs, routines, personal records (PRs), analytics, and preferences are stored exclusively on your device using a local SQLite database.
-- **No Developer Servers:** We do not operate developer backend servers, remote databases, or cloud sync servers. Your workout data stays on your device under your direct control.
+- **Local Storage:** RepForge keeps your workout logs, routines, personal records (PRs), analytics, and preferences in the app's local storage.
+- **No Developer Servers:** We do not operate a workout-data backend or cloud sync service. Optional integrations send the information described below.
 
 ---
 
@@ -36,11 +37,11 @@ RepForge may request the following Health Connect permissions:
 - `android.permission.health.READ_HEART_RATE_VARIABILITY`: To read HRV metrics.
 
 **Purpose of Health Connect Usage:**
-- Sleep, heart rate, resting heart rate, and HRV data are used exclusively to calculate your daily **Readiness & Recovery Score** within the app, helping you determine appropriate training intensity and volume.
+- Sleep, heart rate, resting heart rate, and HRV data support readiness and recovery insights and health and workout analysis. Availability depends on your permissions and recorded data.
 - Exercise read/write permissions allow your workout activity to synchronize seamlessly with your broader personal health ecosystem.
 
 **Strict Health Connect Policy Commitments:**
-- **No External Transmission:** Data read from Health Connect is processed strictly on your local device. It is never transmitted to developer servers, third parties, or advertising platforms.
+- **On-device by default:** RepForge processes Health Connect data locally. If you use an optional AI feature or start a desktop pairing session, the selected assistant may receive relevant health and workout data as described below.
 - **No Commercial Exploitation:** Health Connect data is never sold, licensed, or used for targeted advertising, marketing, data brokering, creditworthiness determinations, or insurance underwriting.
 - **User Control:** You can grant, revoke, or modify Health Connect permissions at any time via your Android device settings (**Settings → Security & Privacy → Privacy → Health Connect → App permissions → RepForge**).
 
@@ -51,9 +52,16 @@ RepForge may request the following Health Connect permissions:
 RepForge includes an optional AI Coach and Routine Optimizer feature powered by the Google Gemini API.
 
 - **Disabled by Default:** This feature is completely inactive until you explicitly opt in and provide your own personal Google Gemini API key in **Settings → AI Settings**.
-- **Data Transmission with Your Own Key:** If you choose to use the AI Coach, your specific coaching prompt and relevant workout context (such as recent exercise history) are transmitted directly from your device over encrypted HTTPS to Google's Gemini API servers.
+- **Data Transmission with Your Own Key:** If you choose to use the AI Coach, your coaching prompt and relevant context, which may include workout history or available Health Connect results, are sent directly from your device over encrypted HTTPS to Google's Gemini API.
 - **No Developer Intermediary:** RepForge does not route AI requests through any intermediary proxy or developer server. The communication is directly between your device and Google's Gemini service under your personal API key.
 - **Google Privacy Policy:** Data submitted to Google via the Gemini API is governed by [Google's Privacy Policy](https://policies.google.com/privacy) and Google API Terms of Service.
+
+### Desktop AI access (MCP beta)
+
+- **Explicit consent:** Start a session in **Profile → Desktop AI access (beta)** to let the paired computer use the Coach tools. Depending on your app data and Health Connect permissions, results can include workouts, routines, programs, sleep, heart rate, and recovery information. RepForge asks for approval on your phone before applying proposed changes.
+- **Local encrypted connection:** The desktop companion connects over an encrypted connection on your local network and verifies the phone's certificate fingerprint. Keep the temporary pairing code private. Stop pairing to revoke access. The session also expires after two hours or when RepForge moves to the background.
+- **Your chosen assistant:** The desktop assistant may send tool inputs or results to its model provider. Check the assistant and provider's terms for how they use, retain, or delete information they receive.
+- **Optional activity chats:** If you select **Save activity as a chat**, RepForge stores tool calls, result previews, approval decisions, and reports the desktop assistant explicitly sends. View or delete the stored chat from AI Coach history or the desktop AI access screen.
 
 ---
 
@@ -62,8 +70,9 @@ RepForge includes an optional AI Coach and Routine Optimizer feature powered by 
 RepForge requests only the minimal set of permissions necessary to function:
 | Permission | Purpose |
 | :--- | :--- |
-| `INTERNET` | Required only if you configure the optional AI Coach with your Gemini API key. Also required by the system network stack for checking Health Connect API availability. Core workout logging and analytics operate fully offline. |
-| Health Connect Permissions (`READ_SLEEP`, `READ_HEART_RATE`, `READ_RESTING_HEART_RATE`, `READ_HEART_RATE_VARIABILITY`, `READ_EXERCISE`, `WRITE_EXERCISE`) | Used exclusively to calculate daily readiness/recovery scores and sync workout records within Android Health Connect. Optional and revocable. |
+| `INTERNET` | Supports app update checks, optional AI requests, catalogue downloads, and local desktop pairing. Core workout logging and analytics work offline. |
+| `ACCESS_LOCAL_NETWORK` | Allows the optional desktop beta to accept connections from a paired computer on supported Android versions. Requested when you start pairing. |
+| Health Connect Permissions (`READ_SLEEP`, `READ_HEART_RATE`, `READ_RESTING_HEART_RATE`, `READ_HEART_RATE_VARIABILITY`, `READ_EXERCISE`, `WRITE_EXERCISE`, `READ_HEALTH_DATA_HISTORY`) | Support workout sync and imports, readiness, and permitted health and workout analysis. History access extends the available date range where supported. Optional and revocable. |
 
 ---
 
@@ -83,7 +92,7 @@ RepForge requests only the minimal set of permissions necessary to function:
   1. Using **Settings → Clear Data / Reset** within the app, or
   2. Clearing app storage in Android settings (**Settings → Apps → RepForge → Storage & cache → Clear storage**), or
   3. Uninstalling RepForge from your device.
-  Since we do not store your data on external servers, uninstalling the app permanently removes all local data.
+  Uninstalling removes RepForge's app storage. Manage any exported copies, Health Connect records, or copies received by your chosen assistant where they are stored.
 
 ---
 
