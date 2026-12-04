@@ -61,7 +61,7 @@ RepForge includes an optional AI Coach and Routine Optimizer feature powered by 
 - **Explicit consent:** Start a session in **Profile → Desktop AI access (beta)** to let the paired computer use the Coach tools. Depending on your app data and Health Connect permissions, results can include workouts, routines, programs, sleep, heart rate, and recovery information. RepForge asks for approval on your phone before applying proposed changes.
 - **Local encrypted connection:** The desktop companion connects over an encrypted connection on your local network and verifies the phone's certificate fingerprint. Keep the temporary pairing code private. Stop pairing to revoke access. The session also expires after two hours or when RepForge moves to the background.
 - **Your chosen assistant:** The desktop assistant may send tool inputs or results to its model provider. Check the assistant and provider's terms for how they use, retain, or delete information they receive.
-- **Optional activity chats:** If you select **Save activity as a chat**, RepForge stores tool calls, result previews, and decisions in the app. You can delete these records from the desktop AI access screen.
+- **Optional activity chats:** If you select **Save activity as a chat**, RepForge stores tool calls, result previews, approval decisions, and reports the desktop assistant explicitly sends. View or delete the stored chat from AI Coach history or the desktop AI access screen.
 
 ---
 

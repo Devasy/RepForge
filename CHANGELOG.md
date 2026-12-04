@@ -10,7 +10,7 @@ User-facing changes. Follow [the changelog format](docs/changelog-format.md).
 
 - Pair RepForge with Codex, Claude Code, or Antigravity through the desktop MCP companion. Use your live workout history and available Health Connect data for analysis without exporting a backup.
 - Ask Coach or a paired desktop assistant to revise a saved training program. Preview the proposed plan on your phone before approval, with completed workouts kept linked to the program.
-- Optionally save desktop tool activity as a read-only chat in RepForge, including tool calls, result previews, and approval decisions.
+- Find saved desktop sessions in AI Coach history without an app AI key. Read reports and interactive charts with no message box, and expand tool activity when you need the details.
 
 ### Known limitations
 
