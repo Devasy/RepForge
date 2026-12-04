@@ -1,10 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:repforge/genui/a2ui.dart';
+import 'package:repforge/screens/ai_coach_screen.dart';
 import 'package:repforge/screens/mcp/mcp_beta_screen.dart';
 import 'package:repforge/services/mcp/mcp_activity.dart';
 
 import '../test_utils/mock_storage_service.dart';
+import '../test_utils/test_harness.dart';
 
 class _Controller extends McpBetaController {
   @override
@@ -109,7 +112,52 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('MCP activity'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('Summer training'), findsNothing);
+    await tester.tap(find.text('Completed'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('Summer training'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
   });
+
+  testWidgets(
+    'AI Coach history opens live desktop reports without a Gemini key',
+    (tester) async {
+      await TestHarness.prepareTester(tester);
+      final controller = _Controller();
+      addTearDown(controller.dispose);
+      final session = controller.activity.beginSession();
+
+      await controller.activity.recordReport(session, text: 'Analysis');
+      await tester.pumpWidget(
+        ChangeNotifierProvider<McpBetaController>.value(
+          value: controller,
+          child: TestHarness.wrap(const AiCoachScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('API Key Required'), findsOneWidget);
+      await tester.tap(find.byTooltip('Past conversations'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('MCP activity'));
+      await tester.pumpAndSettle();
+
+      await controller.activity.recordReport(
+        session,
+        text: 'Latest report',
+        dashboard: {
+          'component': 'DynamicChart',
+          'props': {
+            'title': 'Pull-up progression',
+            'labels': ['October', 'November'],
+            'values': [7, 9],
+          },
+        },
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Desktop AI · Read-only'), findsOneWidget);
+      expect(find.text('Pull-up progression'), findsOneWidget);
+      expect(find.byType(A2UiRenderer), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+    },
+  );
 }

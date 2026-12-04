@@ -46,6 +46,17 @@ class LiveMcpBetaController extends McpBetaController
     final session = McpToolSession(
       registry: repforgeTools(_coach, optimizer: false),
       onApprovalsChanged: _changed,
+      onSaveReport: saveActivity
+          ? (text, dashboard) async {
+              final id = activityId;
+              return id != null &&
+                  await activity.recordReport(
+                    id,
+                    text: text,
+                    dashboard: dashboard,
+                  );
+            }
+          : null,
       onActivity: (tool, title, details) {
         final id = activityId;
         if (id != null) unawaited(_saveActivity(id, tool, title, details));
@@ -81,6 +92,9 @@ class LiveMcpBetaController extends McpBetaController
       if (saveActivity) {
         _activitySession = activityId = activity.beginSession(
           secrets: [pairing.queryParameters['token']!],
+        );
+        unawaited(
+          _saveActivity(activityId!, 'Desktop AI', 'Pairing started', const {}),
         );
       }
       _pairing = pairing;

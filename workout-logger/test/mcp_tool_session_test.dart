@@ -59,6 +59,12 @@ void main() {
       'repforge_get_operation',
     ]);
     expect((await session.call('read', {}))['isError'], isTrue);
+    expect(
+      (await session.call('repforge_save_report', {
+        'text': 'Private',
+      }))['isError'],
+      isTrue,
+    );
     expect(read.runs, 0);
     expect(_data(await session.call('read', {'value': 'ok'})), {'value': 'ok'});
     expect(read.runs, 1);

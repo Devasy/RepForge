@@ -65,6 +65,29 @@ In Antigravity's MCP configuration, use the following entry. For Codex desktop, 
 
 [Antigravity MCP configuration](https://antigravity.google/docs/mcp/#mcp-configuration-structure) · [Node.js environment file option](https://nodejs.org/api/cli.html#--env-fileconfig)
 
+## Read reports on the phone
+
+Turn on **Save activity as a chat** when starting a pairing. Open **AI Coach → Past conversations → MCP activity** to read the session. You can open it during pairing or return to it later. This view needs no RepForge AI key.
+
+Ask the desktop assistant to show its analysis in RepForge. It can call `repforge_save_report` with Markdown in `text` and an optional native GenUI object in `dashboard`. For example:
+
+```json
+{
+  "text": "Strict pull-ups improved from 7 to 9 reps.",
+  "dashboard": {
+    "component": "DynamicChart",
+    "props": {
+      "title": "Strict pull-ups",
+      "type": "line",
+      "labels": ["October", "November"],
+      "values": [7, 9]
+    }
+  }
+}
+```
+
+The phone receives reports the assistant explicitly saves and the tool activity from the pairing. The desktop app holds the rest of the conversation.
+
 ## Verify
 
 Run `npm test`. The tests use a synthetic HTTPS phone fixture and exercise MCP discovery and calls with both the legacy and current SDK protocol versions. The stdio round-trip tests require a private IPv4 interface on the test computer.

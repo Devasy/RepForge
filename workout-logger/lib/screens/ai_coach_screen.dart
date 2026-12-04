@@ -6,6 +6,7 @@ import 'widgets/web_search_result_card.dart';
 // state, forwards user intents, and holds UI-local controllers.
 
 import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -19,11 +20,13 @@ import '../services/ai/coach_tool_service.dart';
 import '../services/ai/orchestration/repforge_agents.dart';
 import 'widgets/agent_run_controls.dart';
 import '../services/managers/conversation_manager.dart';
+import '../services/mcp/mcp_activity.dart';
 import '../services/settings_provider.dart';
 import '../theme/app_theme.dart';
 import 'widgets/rf_widgets.dart';
 import 'widgets/rf_shell.dart';
 import 'profile_screen.dart';
+import 'mcp/mcp_activity_chat.dart';
 
 /// Bubbles stop short of the far edge; full-bleed ones read as banners.
 const double _kBubbleMaxWidthFactor = 0.82;
@@ -177,24 +180,35 @@ class _AiCoachViewState extends State<_AiCoachView> {
       badgeIcon: Icons.auto_awesome_rounded,
       onBack: () => Navigator.pop(context),
       actions: [
-        if (vm.isConfigured) ...[
+        if (vm.isConfigured || context.read<McpBetaController?>() != null)
           RFIconButton(
             icon: Icons.history_rounded,
             tooltip: 'Past conversations',
             onTap: () => _openHistory(context, vm),
           ),
+        if (vm.isConfigured)
           RFIconButton(
             icon: Icons.add_rounded,
             tooltip: 'New chat',
             onTap: vm.newConversation,
           ),
-        ],
       ],
     );
   }
 
   Future<void> _openHistory(BuildContext context, AiCoachViewModel vm) async {
     HapticFeedback.lightImpact();
+    final activity = context.read<McpBetaController?>()?.activity;
+    try {
+      await activity?.load();
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not load saved MCP activity.')),
+        );
+      }
+    }
+    if (!context.mounted) return;
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.surface,
@@ -202,7 +216,7 @@ class _AiCoachViewState extends State<_AiCoachView> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
       ),
-      builder: (_) => _ConversationsSheet(vm: vm),
+      builder: (_) => _ConversationsSheet(vm: vm, activity: activity),
     );
   }
 
@@ -548,16 +562,18 @@ class _SendButton extends StatelessWidget {
 // ── Conversations history sheet ───────────────────────────────────────────────
 
 class _ConversationsSheet extends StatelessWidget {
-  const _ConversationsSheet({required this.vm});
+  const _ConversationsSheet({required this.vm, required this.activity});
   final AiCoachViewModel vm;
+  final McpActivityStore? activity;
 
   @override
   Widget build(BuildContext context) {
     // Rebuild when the conversation list changes (delete, new message).
     return AnimatedBuilder(
-      animation: vm,
+      animation: Listenable.merge([vm, activity]),
       builder: (context, _) {
-        final conversations = vm.conversations;
+        final conversations = [...vm.conversations, ...?activity?.chats]
+          ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
@@ -577,31 +593,32 @@ class _ConversationsSheet extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
-                    GestureDetector(
-                      onTap: () {
-                        vm.newConversation();
-                        Navigator.pop(context);
-                      },
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.add_rounded,
-                            color: AppColors.primary,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'New chat',
-                            style: TextStyle(
-                              fontFamily: 'Geist',
+                    if (vm.isConfigured)
+                      GestureDetector(
+                        onTap: () {
+                          vm.newConversation();
+                          Navigator.pop(context);
+                        },
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.add_rounded,
                               color: AppColors.primary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                              size: 18,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 4),
+                            Text(
+                              'New chat',
+                              style: TextStyle(
+                                fontFamily: 'Geist',
+                                color: AppColors.primary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -631,15 +648,33 @@ class _ConversationsSheet extends StatelessWidget {
                           const SizedBox(height: AppSpacing.sm),
                       itemBuilder: (_, i) {
                         final c = conversations[i];
+                        final store = c.kind == McpActivityStore.kind
+                            ? activity
+                            : null;
                         final isActive = c.id == vm.activeConversationId;
                         return _ConversationTile(
                           conversation: c,
                           isActive: isActive,
                           onTap: () {
+                            final navigator = Navigator.of(context);
+                            if (store != null) {
+                              navigator.pop();
+                              navigator.push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => McpActivityChat(
+                                    activity: store,
+                                    chatId: c.id,
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
                             vm.selectConversation(c.id);
-                            Navigator.pop(context);
+                            navigator.pop();
                           },
-                          onDelete: () => vm.deleteConversation(c.id),
+                          onDelete: store == null
+                              ? () => vm.deleteConversation(c.id)
+                              : null,
                         );
                       },
                     ),
@@ -664,10 +699,13 @@ class _ConversationTile extends StatelessWidget {
   final Conversation conversation;
   final bool isActive;
   final VoidCallback onTap;
-  final VoidCallback onDelete;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
+    final isReadOnly = conversation.kind == McpActivityStore.kind;
+    final created = conversation.createdAt.toLocal();
+    final localizations = MaterialLocalizations.of(context);
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -688,36 +726,54 @@ class _ConversationTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const Icon(
-              Icons.chat_bubble_outline_rounded,
+            Icon(
+              isReadOnly
+                  ? Icons.computer_rounded
+                  : Icons.chat_bubble_outline_rounded,
               color: AppColors.textMuted,
               size: 16,
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
-              child: Text(
-                conversation.title.isEmpty ? 'New chat' : conversation.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: 'Geist',
-                  color: AppColors.textPrimary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    conversation.title.isEmpty
+                        ? 'New chat'
+                        : conversation.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Geist',
+                      color: AppColors.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (isReadOnly)
+                    Text(
+                      'Read-only · ${localizations.formatMediumDate(created)} · '
+                      '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(created))}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                ],
               ),
             ),
-            GestureDetector(
-              onTap: onDelete,
-              child: const Padding(
-                padding: EdgeInsets.only(left: AppSpacing.sm),
-                child: Icon(
-                  Icons.delete_outline_rounded,
-                  color: AppColors.textFaint,
-                  size: 18,
+            if (onDelete != null)
+              GestureDetector(
+                onTap: onDelete,
+                child: const Padding(
+                  padding: EdgeInsets.only(left: AppSpacing.sm),
+                  child: Icon(
+                    Icons.delete_outline_rounded,
+                    color: AppColors.textFaint,
+                    size: 18,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

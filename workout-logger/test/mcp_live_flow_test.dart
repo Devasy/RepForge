@@ -191,6 +191,7 @@ void main() {
           optimizer: false,
         ).definitions.map((tool) => tool.name),
         'repforge_get_operation',
+        'repforge_save_report',
       ]);
 
       final current = await call('get_training_programs', {
@@ -216,11 +217,42 @@ void main() {
         'Updated from desktop',
       );
 
+      final invalid = await call('repforge_save_report', {
+        'text': 'Invalid report',
+        'dashboard': {'component': 'Unsupported'},
+      });
+      expect(invalid['error'], contains('GenUI dashboard'));
+      final reportArgs = {
+        'text': 'Pull-up progress. ${code.queryParameters['token']!}',
+        'dashboard': {
+          'component': 'DynamicChart',
+          'props': {
+            'title': 'Strict pull-ups',
+            'labels': ['October', 'November'],
+            'values': [7, 9],
+          },
+        },
+      };
+      final report = await call('repforge_save_report', reportArgs);
+      expect(report['status'], 'saved');
+      expect(await call('repforge_save_report', reportArgs), report);
+      expect(controller.pendingApprovals, isEmpty);
+
       await controller.stop();
       expect(controller.pairingCode, isNull);
       await controller.activity.load();
       final chat = controller.activity.chats.single;
       expect(chat.kind, McpActivityStore.kind);
+      expect(
+        chat.messages.where((message) => message.dashboardJson != null),
+        hasLength(1),
+      );
+      final savedReport = Conversation.fromJson(chat.toJson()).messages.last;
+      expect(savedReport.text, 'Pull-up progress. [Private]');
+      expect(
+        savedReport.toJson()['dashboardJson'],
+        contains('Strict pull-ups'),
+      );
       expect(
         chat.messages.map((message) => message.text).join(),
         contains('Applied'),
