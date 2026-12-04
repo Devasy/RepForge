@@ -159,7 +159,10 @@ class McpToolSession {
     onApprovalsChanged();
     if (!approve) return;
 
-    final applying = _apply(operation).timeout(
+    final write = _apply(operation);
+    _applying.add(write);
+    write.whenComplete(() => _applying.remove(write)).ignore();
+    await write.timeout(
       toolTimeout,
       onTimeout: () {
         operation.status = _OperationStatus.outcomePending;
@@ -167,12 +170,6 @@ class McpToolSession {
         if (!_cancellation.isCancelled) onApprovalsChanged();
       },
     );
-    _applying.add(applying);
-    try {
-      await applying;
-    } finally {
-      _applying.remove(applying);
-    }
   }
 
   Future<void> _apply(_Operation operation) async {

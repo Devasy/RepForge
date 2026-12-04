@@ -146,14 +146,21 @@ void main() {
       final proposal = _data(await session.call('write', arguments));
       final id = proposal['operation_id']! as String;
       await session.decide(id, approve: true);
-      await session.writesSettled;
       final status = _data(await session.call('write', arguments));
       expect(status['status'], 'outcome_pending');
       expect(status['operation_id'], id);
       expect(write.runs, 1);
       session.close();
-      blocked.complete();
+
+      var settled = false;
+      final shutdown = session.writesSettled.then((_) {
+        settled = true;
+      });
       await Future<void>.delayed(Duration.zero);
+      expect(settled, isFalse);
+
+      blocked.complete();
+      await shutdown;
       expect(
         events,
         containsAllInOrder(['write:Outcome pending', 'write:Applied']),

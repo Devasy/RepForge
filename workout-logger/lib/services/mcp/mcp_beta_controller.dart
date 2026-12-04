@@ -60,7 +60,9 @@ class LiveMcpBetaController extends McpBetaController
                 operationId: operationId,
                 applied: applied,
               )
-              .ignore();
+              .onError((Object _, StackTrace _) {
+                debugPrint('RepForge could not save a late MCP write outcome.');
+              });
         }
       },
     );
