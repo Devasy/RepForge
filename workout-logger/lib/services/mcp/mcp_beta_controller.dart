@@ -94,7 +94,7 @@ class LiveMcpBetaController extends McpBetaController
           secrets: [pairing.queryParameters['token']!],
         );
         unawaited(
-          _saveActivity(activityId!, 'Desktop AI', 'Pairing started', const {}),
+          _saveActivity(activityId, 'Desktop AI', 'Pairing started', const {}),
         );
       }
       _pairing = pairing;

@@ -169,8 +169,9 @@ class _ToolActivity extends StatelessWidget {
         ? message.text
         : message.text.substring(0, separator);
     final toolLabel = tool.replaceAll('_', ' ');
-    if (separator == -1)
+    if (separator == -1) {
       return ListTile(title: Text(title), subtitle: Text(toolLabel));
+    }
     return ExpansionTile(
       key: ValueKey(message.id),
       title: Text(title),
