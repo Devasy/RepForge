@@ -4,11 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../models/models.dart';
 import '../../services/mcp/mcp_activity.dart';
 import '../../theme/app_theme.dart';
 import '../widgets/agent_change_details.dart';
 import '../widgets/agent_change_queue.dart';
+import 'mcp_activity_chat.dart';
 
 class McpBetaScreen extends StatefulWidget {
   const McpBetaScreen({super.key});
@@ -59,7 +59,7 @@ class _McpBetaScreenState extends State<McpBetaScreen> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Save activity as a chat'),
                 subtitle: const Text(
-                  'Keep tool calls, decisions, and result previews in RepForge.',
+                  'Read desktop reports, charts, and tool activity in AI Coach.',
                 ),
                 value: saveActivity,
                 onChanged: (checked) =>
@@ -323,7 +323,7 @@ class _McpActivitySection extends StatelessWidget {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) =>
-                          _McpActivityChat(activity: activity, chatId: chat.id),
+                          McpActivityChat(activity: activity, chatId: chat.id),
                     ),
                   ),
                 ),
@@ -332,94 +332,6 @@ class _McpActivitySection extends StatelessWidget {
         },
       ),
     ],
-  );
-}
-
-class _McpActivityChat extends StatelessWidget {
-  const _McpActivityChat({required this.activity, required this.chatId});
-
-  final McpActivityStore activity;
-  final String chatId;
-
-  Future<void> _delete(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete this activity chat?'),
-        content: const Text(
-          'This removes the saved chat and stops saving activity to it.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete chat'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !context.mounted) return;
-    try {
-      await activity.delete(chatId);
-      if (context.mounted) Navigator.pop(context);
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not delete the activity chat.')),
-        );
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: activity,
-    builder: (context, _) {
-      final chat = activity.chats
-          .where((chat) => chat.id == chatId)
-          .firstOrNull;
-      final messages = chat?.messages ?? const <ChatMessage>[];
-      return Scaffold(
-        appBar: AppBar(
-          title: Text(chat?.title ?? 'MCP activity'),
-          actions: [
-            if (chat != null)
-              IconButton(
-                tooltip: 'Delete activity chat',
-                onPressed: () => _delete(context),
-                icon: const Icon(Icons.delete_outline),
-              ),
-          ],
-        ),
-        body: ListView.builder(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          itemCount: messages.length,
-          itemBuilder: (context, index) {
-            final message = messages[index];
-            return Card(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      message.toolCalls?.firstOrNull ?? 'Desktop tool',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    Text(_formatTimestamp(context, message.timestamp)),
-                    const SizedBox(height: AppSpacing.sm),
-                    SelectableText(message.text),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      );
-    },
   );
 }
 

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:ai_orchestration/ai_orchestration.dart';
 
 const _statusTool = 'repforge_get_operation';
+const _reportTool = 'repforge_save_report';
 
 /// One authenticated desktop session. Only the phone can resolve its approvals.
 class McpToolSession {
@@ -14,6 +15,7 @@ class McpToolSession {
   final Duration toolTimeout;
   final void Function(String tool, String operationId, bool applied)?
   onLateWriteOutcome;
+  final Future<bool> Function(String text, JsonMap? dashboard)? onSaveReport;
   final _sessionId = newIdentifier();
   final _cancellation = CancellationToken();
   final _operations = <String, _Operation>{};
@@ -25,6 +27,7 @@ class McpToolSession {
     required this.onApprovalsChanged,
     required this.onActivity,
     this.onLateWriteOutcome,
+    this.onSaveReport,
     this.approvalTimeout = const Duration(minutes: 5),
     this.toolTimeout = const Duration(seconds: 15),
   });
@@ -64,11 +67,38 @@ class McpToolSession {
         },
         'annotations': {'readOnlyHint': true},
       },
+      if (onSaveReport != null)
+        {
+          'name': _reportTool,
+          'description':
+              'Save your analysis in the paired phone’s read-only '
+              'AI Coach history. Include your explanation in text and, when useful, '
+              'a native GenUI dashboard built from real data. Only call when the user '
+              'asks to save or show the report on their phone.',
+          'inputSchema': {
+            'type': 'object',
+            'properties': {
+              'text': {'type': 'string', 'minLength': 1, 'maxLength': 12000},
+              'dashboard': {
+                'type': 'object',
+                'description':
+                    'Optional GenUI {component, props}. Example: '
+                    '{"component":"DynamicChart","props":{"title":"Pull-ups",'
+                    '"type":"line","labels":["Week 1","Week 2"],"values":[7,9]}}. '
+                    'Use GridContainer with props.children for several components.',
+              },
+            },
+            'required': ['text'],
+            'additionalProperties': false,
+          },
+          'annotations': {'readOnlyHint': false, 'destructiveHint': false},
+        },
     ];
   }
 
   Future<JsonMap> call(String name, JsonMap arguments) async {
     if (_cancellation.isCancelled) return _error('This pairing has ended.');
+    if (name == _reportTool) return _saveReport(arguments);
     if (name == _statusTool) {
       final operation = _operations[arguments['operation_id']];
       if (arguments.length != 1 || operation == null) {
@@ -105,6 +135,30 @@ class McpToolSession {
     if (_cancellation.isCancelled) return _error('This pairing has ended.');
     onActivity(name, result['error'] == null ? 'Result' : 'Failed', result);
     return _response(result, isError: result['error'] != null);
+  }
+
+  Future<JsonMap> _saveReport(JsonMap arguments) async {
+    final save = onSaveReport;
+    if (save == null) return _error('This pairing is not saving a chat.');
+    final text = arguments['text'];
+    final dashboard = arguments['dashboard'];
+    if (text is! String ||
+        text.trim().isEmpty ||
+        text.length > 12000 ||
+        (arguments.containsKey('dashboard') && dashboard is! JsonMap) ||
+        arguments.length != (arguments.containsKey('dashboard') ? 2 : 1)) {
+      return _error('Provide report text and an optional GenUI dashboard.');
+    }
+    try {
+      final saved = await save(text.trim(), dashboard as JsonMap?);
+      return saved
+          ? _response({'status': 'saved'})
+          : _error('This pairing is no longer saving a chat.');
+    } on FormatException catch (error) {
+      return _error(error.message);
+    } catch (_) {
+      return _error('RepForge could not save the report.');
+    }
   }
 
   JsonMap _requestApproval(AgentTool tool, ToolCall call) {
@@ -159,7 +213,10 @@ class McpToolSession {
     onApprovalsChanged();
     if (!approve) return;
 
-    final applying = _apply(operation).timeout(
+    final write = _apply(operation);
+    _applying.add(write);
+    write.whenComplete(() => _applying.remove(write)).ignore();
+    await write.timeout(
       toolTimeout,
       onTimeout: () {
         operation.status = _OperationStatus.outcomePending;
@@ -167,12 +224,6 @@ class McpToolSession {
         if (!_cancellation.isCancelled) onApprovalsChanged();
       },
     );
-    _applying.add(applying);
-    try {
-      await applying;
-    } finally {
-      _applying.remove(applying);
-    }
   }
 
   Future<void> _apply(_Operation operation) async {

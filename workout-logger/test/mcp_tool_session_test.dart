@@ -59,6 +59,12 @@ void main() {
       'repforge_get_operation',
     ]);
     expect((await session.call('read', {}))['isError'], isTrue);
+    expect(
+      (await session.call('repforge_save_report', {
+        'text': 'Private',
+      }))['isError'],
+      isTrue,
+    );
     expect(read.runs, 0);
     expect(_data(await session.call('read', {'value': 'ok'})), {'value': 'ok'});
     expect(read.runs, 1);
@@ -146,14 +152,21 @@ void main() {
       final proposal = _data(await session.call('write', arguments));
       final id = proposal['operation_id']! as String;
       await session.decide(id, approve: true);
-      await session.writesSettled;
       final status = _data(await session.call('write', arguments));
       expect(status['status'], 'outcome_pending');
       expect(status['operation_id'], id);
       expect(write.runs, 1);
       session.close();
-      blocked.complete();
+
+      var settled = false;
+      final shutdown = session.writesSettled.then((_) {
+        settled = true;
+      });
       await Future<void>.delayed(Duration.zero);
+      expect(settled, isFalse);
+
+      blocked.complete();
+      await shutdown;
       expect(
         events,
         containsAllInOrder(['write:Outcome pending', 'write:Applied']),

@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../genui/src/a2ui_parser.dart';
+import '../../genui/src/default_registry.dart';
 import '../../models/models.dart';
 import '../interfaces/storage_service_interface.dart';
 
@@ -99,6 +101,45 @@ class McpActivityStore extends ChangeNotifier {
     allowClosed: true,
   );
 
+  Future<bool> recordReport(
+    String sessionId, {
+    required String text,
+    Map<String, Object?>? dashboard,
+  }) => _serialize(() async {
+    final secrets = _sessions[sessionId];
+    if (_disposed || secrets == null) return false;
+    final reportText = _limit(_redact(text, secrets), _maxPreview);
+    final dashboardJson = dashboard == null
+        ? null
+        : _redact(jsonEncode(dashboard), secrets);
+    if (dashboardJson != null &&
+        (dashboardJson.length > 24000 ||
+            A2UiParser(defaultA2UiRegistry).parse(dashboardJson) == null)) {
+      throw const FormatException(
+        'Use a supported GenUI dashboard under 24,000 characters.',
+      );
+    }
+    final existing = _chats[sessionId]?.messages;
+    if (existing != null &&
+        existing.any(
+          (message) =>
+              message.toolCalls == null &&
+              message.text == reportText &&
+              message.dashboardJson == dashboardJson,
+        )) {
+      return true;
+    }
+    await _append(
+      sessionId,
+      ChatMessage(
+        role: 'model',
+        text: reportText,
+        dashboardJson: dashboardJson,
+      ),
+    );
+    return true;
+  });
+
   Future<void> _record(
     String sessionId, {
     required String title,
@@ -111,15 +152,6 @@ class McpActivityStore extends ChangeNotifier {
     if (_disposed || (secrets == null && (!allowClosed || existing == null))) {
       return;
     }
-    final now = DateTime.now();
-    final current =
-        existing ??
-        Conversation(
-          id: sessionId,
-          kind: kind,
-          title: 'MCP activity',
-          createdAt: now,
-        );
     final safeTitle = _redact(title, secrets ?? const []);
     final preview = details == null
         ? ''
@@ -131,10 +163,16 @@ class McpActivityStore extends ChangeNotifier {
           ? safeTitle
           : '$safeTitle\n${_limit(preview, _maxPreview)}',
       toolCalls: [_redact(tool, secrets ?? const [])],
-      timestamp: now,
     );
+    await _append(sessionId, message);
+  });
+
+  Future<void> _append(String sessionId, ChatMessage message) async {
+    final current =
+        _chats[sessionId] ??
+        Conversation(id: sessionId, kind: kind, title: 'MCP activity');
     final updated = current.copyWith(
-      updatedAt: now,
+      updatedAt: message.timestamp,
       messages: [
         ...current.messages.reversed.take(_maxMessages - 1).toList().reversed,
         message,
@@ -143,7 +181,7 @@ class McpActivityStore extends ChangeNotifier {
     await _storage.saveConversation(updated);
     _chats[sessionId] = updated;
     _changed();
-  });
+  }
 
   Future<void> delete(String sessionId) => _serialize(() async {
     if (!_chats.containsKey(sessionId)) return;
@@ -153,7 +191,7 @@ class McpActivityStore extends ChangeNotifier {
     _changed();
   });
 
-  Future<void> _serialize(FutureOr<void> Function() operation) {
+  Future<T> _serialize<T>(FutureOr<T> Function() operation) {
     final next = _writes.then((_) => operation());
     _writes = next.then<void>(
       (_) => null,

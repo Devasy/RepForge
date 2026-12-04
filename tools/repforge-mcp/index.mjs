@@ -6,7 +6,9 @@ import { Phone, PhoneError, parsePairingCode } from './phone.mjs';
 const instructions = 'RepForge connects to the paired phone and reads actual workout data. '
   + 'Training changes require approval in RepForge. When status is awaiting_approval, '
   + 'ask the user to review the change on the phone and use repforge_get_operation after they act. '
-  + 'Do not rerun the write or report the change saved until the operation reports applied.';
+  + 'Do not rerun the write or report the change saved until the operation reports applied. '
+  + 'When the user asks to show their analysis in RepForge, use repforge_save_report if available. '
+  + 'Include the written analysis and an optional native GenUI dashboard with the real data you read.';
 
 function serverFor(phone) {
   const server = new Server({ name: 'repforge', version: '0.1.0' }, {
