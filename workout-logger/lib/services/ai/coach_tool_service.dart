@@ -17,6 +17,7 @@ import '../managers/health_history_manager.dart';
 import '../../data/exercise_database.dart';
 import 'sql_query_service.dart';
 import 'coach_program_tools.dart';
+import 'coach_set_load.dart';
 
 class AmbiguousMatchException implements Exception {
   const AmbiguousMatchException(this.candidates);
@@ -213,7 +214,8 @@ class CoachToolService {
                 nullable: true,
               ),
               'end_date': Schema.string(
-                description: 'Optional ISO date (YYYY-MM-DD) range end.',
+                description:
+                    'Optional inclusive ISO date (YYYY-MM-DD) range end.',
                 nullable: true,
               ),
               'days': Schema.integer(
@@ -265,6 +267,10 @@ class CoachToolService {
               'Pass an exercise name for one exercise, or omit for all PRs.',
           Schema.object(
             properties: {
+              'load_scope': Schema.string(
+                description: 'Optional "unassisted" for observed bodyweight reps. Requires exercise_name.',
+                nullable: true,
+              ),
               'exercise_name': Schema.string(
                 description: 'Optional exercise name to filter to.',
                 nullable: true,
@@ -278,6 +284,10 @@ class CoachToolService {
               'value, percent complete, and estimated completion date.',
           Schema.object(
             properties: {
+              'load_scope': Schema.string(
+                description: 'Optional "unassisted" for observed bodyweight reps. Requires exercise_name.',
+                nullable: true,
+              ),
               'exercise_name': Schema.string(
                 description: 'Optional exercise name to filter goals to.',
                 nullable: true,
@@ -470,12 +480,11 @@ class CoachToolService {
           'get_health_metrics',
           'Fetch historical sleep sessions and sleep stage breakdown (deep, REM, '
               'light, awake minutes) over the last N days. Use for sleep & '
-              'recovery queries.',
+              'recovery queries. Returns observed nights and a missing-night count.',
           Schema.object(
             properties: {
               'days': Schema.integer(
-                description:
-                    'Optional. Number of days to look back (defaults to 30).',
+                description: 'Optional. Number of days through today (default 30, max 366).',
                 nullable: true,
               ),
             },
@@ -486,8 +495,8 @@ class CoachToolService {
           'Run an analytical statistical pipeline calculating Mean (µ), Standard Deviation (σ), '
               'Pearson Correlation Coefficient (r), and linear regression (y = mx + b) between a health metric '
               '(sleep_hours, deep_sleep_min) and a workout metric '
-              '(workout_volume, session_duration, exercise_max_weight). Returns analytical stats '
-              'and paired coordinates ready to visualize.',
+              '(workout_volume, session_duration, exercise_max_weight, exercise_max_reps). '
+              'Pairs completed sleep with the first qualifying workout after it on that date.',
           Schema.object(
             properties: {
               'x_metric': Schema.string(
@@ -495,12 +504,23 @@ class CoachToolService {
                     'Health metric, e.g. "sleep_hours", "deep_sleep_min".',
               ),
               'y_metric': Schema.string(
-                description:
-                    'Workout metric, e.g. "workout_volume", "session_duration", "exercise_max_weight".',
+                description: 'Workout metric: workout_volume, session_duration, exercise_max_weight or exercise_max_reps.',
               ),
               'exercise_name': Schema.string(
                 description:
-                    'Optional. Specific exercise name if y_metric is "exercise_max_weight".',
+                    'Required for exercise_max_weight or exercise_max_reps.',
+                nullable: true,
+              ),
+              'load_scope': Schema.string(
+                description:
+                    'Exercise sets to compare: external (default), unassisted, assisted or weighted. '
+                    'Max weight accepts external or weighted. Use max reps for assisted or unassisted.',
+                nullable: true,
+              ),
+              'load_kg': Schema.number(
+                description:
+                    'Fixed load in kg required for max reps outside the unassisted scope. '
+                    'Assisted compares normalized sets without added load. Weighted uses added kg.',
                 nullable: true,
               ),
               'days': Schema.integer(
@@ -587,6 +607,9 @@ class CoachToolService {
         'When joining tables, select explicit columns with aliases (e.g. s.id AS '
         'session_id, l.id AS log_id) instead of SELECT *, since duplicate column '
         'names across joined tables will silently collide.\n'
+        'Use SQL for full-range audits: date-bound and aggregate on-device, and page large detail reads in stable date/id order. '
+        'For an inclusive date-only end, filter with an exclusive next local date. '
+        'For pull-ups explicitly separate assistance, added load, zero assistance and ambiguous legacy positives. '
         'Built-ins without overrides are absent from exercises: discover group IDs with get_logged_exercises, filter exercise_logs.exercise_id IN those IDs, and LEFT JOIN names. Do not require a catalogue row for built-in logs. The activation join table has been removed. Resolve muscle membership with get_logged_exercises; never multiply sets by muscle entries. Explicitly filter requested dates; separate handles and load encodings. Imported sets with load_mode=unknown have no known load; exclude them from tonnage and load trends and use reps, duration or weighted-set exposure instead. Reconstructed segment times are not measured HR boundaries. Only SELECT/WITH statements are allowed, one statement per call.',
     Schema.object(
       properties: {
@@ -795,29 +818,28 @@ class CoachToolService {
             'Health Connect integration is not active or HealthHistoryManager unavailable.',
       };
     }
-    final days = _limitArg(args, 30, key: 'days', max: 31);
+    final days = _limitArg(args, 30, key: 'days', max: 366);
     final now = DateTime.now();
-    // Week granularity only covers the last 7 days; anything wider needs the
-    // month bucket. Both return per-night bars, so trim to the exact window.
-    final granularity = days <= 7
-        ? HealthGranularity.week
-        : HealthGranularity.month;
-    final allBars = await hh.sleepBars(now, granularity);
-    final bars = allBars.length > days
-        ? allBars.sublist(allBars.length - days)
-        : allBars;
-
+    final start = DateTime(now.year, now.month, now.day - days + 1);
+    final end = DateTime(now.year, now.month, now.day + 1);
+    final bars = await hh.sleepBarsInRange(start, end, completedBy: now);
     return {
       'days': days,
+      'start_date': _d(start),
+      'end_date': _d(now),
+      'record_count': bars.length,
+      'missing_nights': days - bars.length,
       'sleep_records': [
         for (final b in bars)
           {
             'date': _d(b.date),
+            'ended_at': b.endedAt!.toIso8601String(),
             'total_hours': _round(b.totalMinutes / 60.0),
-            'deep_min': b.deepMin,
-            'rem_min': b.remMin,
-            'light_min': b.lightMin,
-            'awake_min': b.awakeMin,
+            'has_stage_data': b.hasStageData,
+            'deep_min': b.hasStageData ? b.deepMin : null,
+            'rem_min': b.hasStageData ? b.remMin : null,
+            'light_min': b.hasStageData ? b.lightMin : null,
+            'awake_min': b.hasStageData ? b.awakeMin : null,
           },
       ],
     };
@@ -828,96 +850,130 @@ class CoachToolService {
   ) async {
     final xMetric = (args['x_metric'] as String?)?.trim() ?? 'sleep_hours';
     final yMetric = (args['y_metric'] as String?)?.trim() ?? 'workout_volume';
-    final exName = (args['exercise_name'] as String?)?.trim();
-    final days = _limitArg(args, 60, key: 'days', max: 365);
-
-    final now = DateTime.now();
-    final cutoff = now.subtract(Duration(days: days));
-    final sessions = _wp.sessions
-        .where((s) => !s.date.isBefore(cutoff))
-        .toList();
-
-    if (sessions.isEmpty) {
-      return {'error': 'No workout sessions logged in the last $days days.'};
+    if (!const {'sleep_hours', 'deep_sleep_min'}.contains(xMetric)) {
+      return {'error': 'Use sleep_hours or deep_sleep_min as x_metric.'};
     }
 
-    final dayData = <String, Map<String, double>>{};
+    final byWeight = yMetric == 'exercise_max_weight';
+    final byReps = yMetric == 'exercise_max_reps';
+    final isExerciseMetric = byWeight || byReps;
+    if (!isExerciseMetric &&
+        !const {'workout_volume', 'session_duration'}.contains(yMetric)) {
+      return {'error': 'Unsupported workout metric.'};
+    }
 
-    for (final s in sessions) {
-      final key = _d(s.date);
-      final m = dayData.putIfAbsent(key, () => {});
-
-      if (yMetric == 'workout_volume') {
-        var vol = 0.0;
-        for (final exLog in s.exercises) {
-          for (final set in exLog.sets) {
-            vol += set.volume;
-          }
-        }
-        m['y'] = vol;
-      } else if (yMetric == 'session_duration') {
-        m['y'] = s.duration.toDouble();
-      } else if (yMetric == 'exercise_max_weight' && exName != null) {
-        var maxW = 0.0;
-        final ex = _resolveExercise(exName);
-        if (ex != null) {
-          for (final exLog in s.exercises.where((e) => e.exerciseId == ex.id)) {
-            for (final set in exLog.sets) {
-              if (set.weight > maxW) maxW = set.weight;
-            }
-          }
-        }
-        if (maxW > 0) m['y'] = maxW;
+    Exercise? exercise;
+    final scopeName = (args['load_scope'] as String?)?.trim() ?? 'external';
+    final scope = CoachSetLoad.values
+        .where((value) => value.name == scopeName)
+        .firstOrNull;
+    final loadKg = (args['load_kg'] as num?)?.toDouble();
+    if (isExerciseMetric) {
+      final name = (args['exercise_name'] as String?)?.trim();
+      if (name == null || name.isEmpty) {
+        return {'error': 'Provide exercise_name for an exercise metric.'};
+      }
+      try {
+        exercise = _resolveExercise(name);
+      } on AmbiguousMatchException catch (e) {
+        return {
+          'error': 'Multiple exercises match that name.',
+          'candidates': e.candidates,
+        };
+      }
+      if (exercise == null) return {'error': 'Exercise not found.'};
+      if (scope == null ||
+          scope == CoachSetLoad.unknown ||
+          (byWeight &&
+              scope != CoachSetLoad.external &&
+              scope != CoachSetLoad.weighted)) {
+        return {
+          'error': 'Use a supported load_scope for this exercise metric.',
+        };
+      }
+      if (loadKg != null && (!loadKg.isFinite || loadKg < 0)) {
+        return {'error': 'Provide a finite nonnegative load_kg.'};
+      }
+      if (byReps && scope != CoachSetLoad.unassisted && loadKg == null) {
+        return {
+          'error': 'Provide a fixed load_kg to compare reps at the same load.',
+        };
       }
     }
+
+    final days = _limitArg(args, 60, key: 'days', max: 366);
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day - days + 1);
+    final end = DateTime(now.year, now.month, now.day + 1);
+    final sessions =
+        _wp.sessions
+            .where(
+              (session) =>
+                  !session.date.isBefore(start) && !session.date.isAfter(now),
+            )
+            .toList()
+          ..sort((a, b) {
+            final byDate = a.date.compareTo(b.date);
+            return byDate == 0 ? a.id.compareTo(b.id) : byDate;
+          });
 
     final hh = _hh;
-    if (hh != null) {
-      // sleepBars(anchor, month) covers only the anchor's calendar month, so a
-      // single call would drop every workout day before the 1st of this month
-      // — the default window is 60 days. Walk each month the window touches
-      // and merge the daily bars. Year granularity is not an option here: it
-      // returns 12 monthly averages, not one bar per night.
-      final lastMonth = DateTime(now.year, now.month, 1);
-      final bars = <SleepDayBar>[];
-      for (
-        var m = DateTime(cutoff.year, cutoff.month, 1);
-        !m.isAfter(lastMonth);
-        m = DateTime(m.year, m.month + 1, 1)
-      ) {
-        bars.addAll(await hh.sleepBars(m, HealthGranularity.month));
-      }
-      for (final b in bars) {
-        final key = _d(b.date);
-        final m = dayData[key];
-        if (m != null) {
-          if (xMetric == 'sleep_hours') {
-            m['x'] = _round(b.totalMinutes / 60.0);
-          } else if (xMetric == 'deep_sleep_min') {
-            m['x'] = b.deepMin.toDouble();
-          }
-        }
-      }
-    }
+    final sleepByWorkout = hh == null
+        ? <DateTime, SleepDayBar>{}
+        : await hh.sleepBeforeWorkouts(
+            start: start,
+            end: end,
+            workoutStarts: sessions.map((session) => session.date),
+          );
 
     final points = <Map<String, Object?>>[];
     final xVals = <double>[];
     final yVals = <double>[];
-
-    for (final entry in dayData.entries) {
-      final x = entry.value['x'];
-      final y = entry.value['y'];
-      if (x != null && y != null && x > 0 && y > 0) {
-        xVals.add(x);
-        yVals.add(y);
-        points.add({'x': x, 'y': y, 'date': entry.key});
+    final matchedDates = <String>{};
+    for (final session in sessions) {
+      final date = _d(session.date.toLocal());
+      final night = sleepByWorkout[session.date];
+      final endedAt = night?.endedAt;
+      if (night == null ||
+          endedAt == null ||
+          endedAt.isAfter(session.date) ||
+          night.totalMinutes <= 0 ||
+          (xMetric == 'deep_sleep_min' && !night.hasStageData) ||
+          matchedDates.contains(date)) {
+        continue;
       }
+      final x = xMetric == 'sleep_hours'
+          ? night.totalMinutes / 60.0
+          : night.deepMin.toDouble();
+      final y = switch (yMetric) {
+        'session_duration' => session.duration.toDouble(),
+        'workout_volume' => session.totalVolume,
+        _ => _correlationExerciseMetric(
+          session,
+          exerciseId: exercise!.id,
+          scope: scope!,
+          byReps: byReps,
+          loadKg: loadKg,
+        ),
+      };
+      if (y <= 0) continue;
+      matchedDates.add(date);
+      xVals.add(x);
+      yVals.add(y);
+      points.add({
+        'x': _round(x),
+        'y': _round(y),
+        'date': date,
+        'session_id': session.id,
+      });
     }
 
     final n = xVals.length;
     if (n < 2) {
       return {
         'error': 'Insufficient paired data points for correlation analysis.',
+        'sample_count': n,
+        'points': points,
       };
     }
 
@@ -933,42 +989,81 @@ class CoachToolService {
       covSum += dx * dy;
     }
 
-    final xStd = n > 1 ? math.sqrt(xVarSum / (n - 1)) : 0.0;
-    final yStd = n > 1 ? math.sqrt(yVarSum / (n - 1)) : 0.0;
-    final r = (xVarSum > 0 && yVarSum > 0)
-        ? (covSum / math.sqrt(xVarSum * yVarSum))
-        : 0.0;
-
-    final slope = xVarSum > 0 ? (covSum / xVarSum) : 0.0;
-    final intercept = yMean - (slope * xMean);
-
-    String corrType;
-    if (r >= 0.7) {
-      corrType = 'strong_positive';
-    } else if (r >= 0.3) {
-      corrType = 'moderate_positive';
-    } else if (r <= -0.7) {
-      corrType = 'strong_negative';
-    } else if (r <= -0.3) {
-      corrType = 'moderate_negative';
-    } else {
-      corrType = 'neutral';
-    }
+    final xStd = math.sqrt(xVarSum / (n - 1));
+    final yStd = math.sqrt(yVarSum / (n - 1));
+    final varyingX = xVals.any((value) => value != xVals.first);
+    final varyingY = yVals.any((value) => value != yVals.first);
+    final r = varyingX && varyingY && xVarSum > 0 && yVarSum > 0
+        ? covSum / math.sqrt(xVarSum * yVarSum)
+        : null;
+    final slope = varyingX && xVarSum > 0
+        ? (varyingY ? covSum / xVarSum : 0.0)
+        : null;
+    final corrType = switch (r) {
+      null => 'undefined_constant_series',
+      >= 0.7 => 'strong_positive',
+      >= 0.3 => 'moderate_positive',
+      <= -0.7 => 'strong_negative',
+      <= -0.3 => 'moderate_negative',
+      _ => 'neutral',
+    };
 
     return {
       'pipeline': 'Health & Workout Statistical Correlation',
       'sample_count': n,
+      'start_date': _d(start),
+      'end_date': _d(now),
       'x_metric': xMetric,
       'x_mean': _round(xMean),
       'x_std_dev': _round(xStd),
       'y_metric': yMetric,
+      if (isExerciseMetric) 'load_scope': scopeName,
+      if (loadKg != null && isExerciseMetric) 'load_kg': loadKg,
       'y_mean': _round(yMean),
       'y_std_dev': _round(yStd),
-      'pearson_r': _round(r),
+      'pearson_r': r == null ? null : _round(r),
       'correlation_type': corrType,
-      'trendline': {'slope': _round(slope), 'intercept': _round(intercept)},
+      'trendline': slope == null
+          ? null
+          : {
+              'slope': _round(slope),
+              'intercept': _round(yMean - slope * xMean),
+            },
       'points': points,
     };
+  }
+
+  double _correlationExerciseMetric(
+    WorkoutSession session, {
+    required String exerciseId,
+    required CoachSetLoad scope,
+    required bool byReps,
+    required double? loadKg,
+  }) {
+    var best = 0.0;
+    for (final log in session.exercises.where(
+      (log) => log.exerciseId == exerciseId,
+    )) {
+      for (final set in log.sets) {
+        if (set.isTimeBased ||
+            classifyCoachSetLoad(exerciseId, set) != scope ||
+            (scope == CoachSetLoad.assisted &&
+                (set.loadEncodingVersion != 1 || (set.extraWeight ?? 0) > 0))) {
+          continue;
+        }
+        final load = switch (scope) {
+          CoachSetLoad.unassisted => 0.0,
+          CoachSetLoad.assisted => set.assistWeight ?? set.weight,
+          CoachSetLoad.weighted when set.loadMode == WorkoutLoadMode.assisted =>
+            set.extraWeight!,
+          _ => set.weight,
+        };
+        if (loadKg == null || (loadKg - load).abs() < 0.000001) {
+          best = math.max(best, byReps ? set.reps.toDouble() : load);
+        }
+      }
+    }
+    return best;
   }
 
   Map<String, Object?> _progressOverview(Map<String, Object?> args) {
@@ -1332,7 +1427,14 @@ class CoachToolService {
     final now = DateTime.now();
     final days = (args['days'] as num?)?.toInt();
     final startArg = DateTime.tryParse((args['start_date'] as String?) ?? '');
-    final endArg = DateTime.tryParse((args['end_date'] as String?) ?? '');
+    final rawEnd = (args['end_date'] as String?)?.trim() ?? '';
+    final endArg = DateTime.tryParse(rawEnd);
+    final endExclusive =
+        days == null &&
+            endArg != null &&
+            RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawEnd)
+        ? DateTime(endArg.year, endArg.month, endArg.day + 1)
+        : null;
 
     final DateTime start;
     final DateTime end;
@@ -1349,7 +1451,13 @@ class CoachToolService {
 
     final sessions =
         _wp.sessions
-            .where((s) => !s.date.isBefore(start) && !s.date.isAfter(end))
+            .where(
+              (s) =>
+                  !s.date.isBefore(start) &&
+                  (endExclusive == null
+                      ? !s.date.isAfter(end)
+                      : s.date.isBefore(endExclusive)),
+            )
             .toList()
           ..sort((a, b) => b.date.compareTo(a.date));
 
@@ -1358,15 +1466,26 @@ class CoachToolService {
       (sum, s) => sum + s.totalVolume,
     );
 
+    final limit = _limitArg(args, 40);
     return {
       'start_date': _d(start),
       'end_date': _d(end),
       'session_count': sessions.length,
+      'returned_count': math.min(sessions.length, limit),
+      'truncated': sessions.length > limit,
+      if (endExclusive != null) 'end_exclusive': endExclusive.toIso8601String(),
       'total_volume': _round(totalVolume),
       'sessions': [
-        for (final s in sessions.take(_limitArg(args, 40)))
+        for (final s in sessions.take(limit))
           {
-            'date': _d(s.date),
+            'date': _d(s.date.toLocal()),
+            'session_id': s.id,
+            'started_at': s.date.toIso8601String(),
+            'routine_id': s.routineId,
+            'program_id': s.programId,
+            'program_day_id': s.programDayId,
+            'program_week_number': s.programWeekNumber,
+            'is_imported': s.importSource != null,
             'duration_min': s.duration,
             'exercise_count': s.exercises.length,
             'volume': _round(s.totalVolume),
@@ -1434,6 +1553,11 @@ class CoachToolService {
 
   Map<String, Object?> _personalRecords(Map<String, Object?> args) {
     final name = (args['exercise_name'] as String?)?.trim();
+    final scope = (args['load_scope'] as String?)?.trim();
+    if (scope != null &&
+        (scope != 'unassisted' || name == null || name.isEmpty)) {
+      return {'error': 'Use load_scope: unassisted with an exercise_name.'};
+    }
     if (name != null && name.isNotEmpty) {
       final Exercise exercise;
       try {
@@ -1448,6 +1572,20 @@ class CoachToolService {
           'ambiguous_matches': e.candidates,
         };
       }
+      if (scope == 'unassisted') {
+        final observed = _bestUnassistedSet(exercise.id);
+        return {
+          'exercise': exercise.name,
+          'load_scope': scope,
+          'personal_record': observed == null
+              ? null
+              : {
+                  'best_reps': observed.set.reps,
+                  'achieved_at': _d(observed.session.date),
+                  'observed_set': _unassistedSetEvidence(observed),
+                },
+        };
+      }
       final pr = _pr.getRecord(exercise.id);
       return {
         'exercise': exercise.name,
@@ -1456,8 +1594,8 @@ class CoachToolService {
             : {
                 'handle': pr.handle,
                 'load_encoding_version': pr.loadEncodingVersion,
-                'record_semantics':
-                    'Independent maxima. Never combine best_weight and best_reps into a set; use set_history for observed pairs.',
+                'reps_scope': 'stored_record_load_encoding',
+                'record_semantics': 'Independent maxima. Never combine best_weight and best_reps into a set; use set_history for observed pairs.',
                 'best_weight': _round(pr.bestWeight),
                 'best_reps': pr.bestReps,
                 'best_volume': _round(pr.bestVolume),
@@ -1472,8 +1610,8 @@ class CoachToolService {
         for (final pr in _pr.allRecords)
           {
             'exercise': _wp.getExerciseName(pr.exerciseId),
-            'record_semantics':
-                'Independent maxima. Never combine best_weight and best_reps into a set.',
+            'reps_scope': 'stored_record_load_encoding',
+            'record_semantics': 'Independent maxima. Never combine best_weight and best_reps into a set.',
             'handle': pr.handle,
             'load_encoding_version': pr.loadEncodingVersion,
             'best_weight': _round(pr.bestWeight),
@@ -1488,6 +1626,11 @@ class CoachToolService {
 
   Map<String, Object?> _goalProgress(Map<String, Object?> args) {
     final name = (args['exercise_name'] as String?)?.trim();
+    final scope = (args['load_scope'] as String?)?.trim();
+    if (scope != null &&
+        (scope != 'unassisted' || name == null || name.trim().isEmpty)) {
+      return {'error': 'Use load_scope: unassisted with an exercise_name.'};
+    }
     Iterable<Target> targets = _wp.targets;
     if (name != null && name.isNotEmpty) {
       final Exercise exercise;
@@ -1506,12 +1649,23 @@ class CoachToolService {
       targets = targets.where((t) => t.exerciseId == exercise.id);
     }
 
+    if (scope == 'unassisted') {
+      return {
+        'goals': [
+          for (final target in targets.where(
+            (target) => target.targetType == 'reps',
+          ))
+            _unassistedGoal(target),
+        ],
+      };
+    }
     return {
       'goals': [
         for (final t in targets)
           {
             'exercise': _wp.getExerciseName(t.exerciseId),
             'type': t.targetType,
+            if (t.targetType == 'reps') 'load_scope': 'all_logged_sets',
             'current_value': _round(t.currentValue),
             'target_value': _round(t.targetValue),
             'progress_percent': _round(t.progressPercentage),
@@ -1521,6 +1675,62 @@ class CoachToolService {
                 : _d(t.estimatedCompletionDate!),
           },
       ],
+    };
+  }
+
+  ({WorkoutSession session, WorkoutSet set})? _bestUnassistedSet(
+    String exerciseId,
+  ) {
+    ({WorkoutSession session, WorkoutSet set})? best;
+    for (final session in _wp.sessions) {
+      for (final log in session.exercises.where(
+        (log) => log.exerciseId == exerciseId,
+      )) {
+        for (final set in log.sets) {
+          if (set.isTimeBased ||
+              set.reps <= 0 ||
+              classifyCoachSetLoad(exerciseId, set) !=
+                  CoachSetLoad.unassisted) {
+            continue;
+          }
+          if (best == null ||
+              set.reps > best.set.reps ||
+              (set.reps == best.set.reps &&
+                  session.date.isAfter(best.session.date))) {
+            best = (session: session, set: set);
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  Map<String, Object?> _unassistedSetEvidence(
+    ({WorkoutSession session, WorkoutSet set}) observed,
+  ) => {
+    'date': _d(observed.session.date),
+    'session_id': observed.session.id,
+    'reps': observed.set.reps,
+    'load_encoding_version': observed.set.loadEncodingVersion,
+  };
+
+  Map<String, Object?> _unassistedGoal(Target target) {
+    final observed = _bestUnassistedSet(target.exerciseId);
+    final value = observed?.set.reps ?? 0;
+    return {
+      'exercise': _wp.getExerciseName(target.exerciseId),
+      'type': target.targetType,
+      'load_scope': 'unassisted',
+      'current_value': observed == null ? null : value,
+      'target_value': _round(target.targetValue),
+      'progress_percent': observed == null || target.targetValue <= 0
+          ? null
+          : _round((value / target.targetValue * 100).clamp(0.0, 100.0)),
+      'completed': observed != null && value >= target.targetValue,
+      'estimated_completion': null,
+      'observed_set': observed == null
+          ? null
+          : _unassistedSetEvidence(observed),
     };
   }
 
@@ -2073,6 +2283,7 @@ class CoachToolService {
                   'handle': set.handle ?? log.handle,
                   'weight_unit': 'kg',
                   'load_mode': set.loadMode.name,
+                  'load_scope': classifyCoachSetLoad(exerciseId, set).name,
                   'load_encoding_version': set.loadEncodingVersion,
                   if (set.assistWeight != null)
                     'assist_weight': set.assistWeight,

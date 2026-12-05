@@ -285,40 +285,37 @@ class HealthConnectService
         // an ordered stage timeline for HR segment colouring.
         var light = 0, deep = 0, rem = 0, awake = 0;
         final timeline = <SleepStageInterval>[];
-        var cursor = r.startTime;
         for (final s in r.samples) {
-          final segEnd = cursor.add(s.duration);
           final mins = s.duration.inMinutes;
           switch (s.stageType) {
             case SleepStage.light:
             case SleepStage.sleeping: // generic "asleep" — count as light
               light += mins;
               timeline.add(
-                SleepStageInterval(start: cursor, end: segEnd, stage: 'light'),
+                SleepStageInterval(start: s.startTime, end: s.endTime, stage: 'light'),
               );
             case SleepStage.deep:
               deep += mins;
               timeline.add(
-                SleepStageInterval(start: cursor, end: segEnd, stage: 'deep'),
+                SleepStageInterval(start: s.startTime, end: s.endTime, stage: 'deep'),
               );
             case SleepStage.rem:
               rem += mins;
               timeline.add(
-                SleepStageInterval(start: cursor, end: segEnd, stage: 'rem'),
+                SleepStageInterval(start: s.startTime, end: s.endTime, stage: 'rem'),
               );
             case SleepStage.awake:
             case SleepStage.outOfBed:
             case SleepStage.inBed:
               awake += mins;
               timeline.add(
-                SleepStageInterval(start: cursor, end: segEnd, stage: 'awake'),
+                SleepStageInterval(start: s.startTime, end: s.endTime, stage: 'awake'),
               );
             case SleepStage.unknown:
               break;
           }
-          cursor = segEnd;
         }
-        final hasStages = r.samples.isNotEmpty;
+        final hasStages = timeline.isNotEmpty;
         final period = SleepPeriod(
           start: r.startTime,
           end: r.endTime,
