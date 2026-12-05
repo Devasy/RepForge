@@ -18,6 +18,15 @@ class SqlQueryService {
 
   final String databasePath;
 
+  static const _busyRetryDelays = [
+    Duration(milliseconds: 50),
+    Duration(milliseconds: 100),
+    Duration(milliseconds: 200),
+    Duration(milliseconds: 400),
+  ];
+  static const _busyRetryWindow = Duration(seconds: 2);
+  static const _sqliteBusy = 5;
+
   static const _forbiddenKeywords = [
     'INSERT',
     'UPDATE',
@@ -97,29 +106,41 @@ class SqlQueryService {
       return {'error': e.message};
     }
 
-    Database? db;
+    final elapsed = Stopwatch()..start();
     try {
-      // singleInstance: false is required here: sqflite's default open
-      // helper is keyed only by path (ignoring the readOnly flag), so an
-      // ordinary openReadOnlyDatabase() call against the same path as the
-      // app's live connection just returns that shared instance. Closing
-      // it below would then close the app's only database connection.
-      db = await openReadOnlyDatabase(databasePath, singleInstance: false);
-      final rows = await db.rawQuery('SELECT * FROM (\n$safeQuery\n) LIMIT ?', [
-        cappedLimit + 1,
-      ]);
-      final truncated = rows.length > cappedLimit;
-      final returned = rows.take(cappedLimit).toList();
-      return {
-        'row_count': returned.length,
-        'rows': returned,
-        'truncated': truncated,
-        'row_limit': cappedLimit,
-      };
+      for (var retry = 0; ; retry++) {
+        Database? db;
+        try {
+          // sqflite's shared instances are keyed by path, even for read-only
+          // opens. Use a separate instance so closing it leaves the writer open.
+          db = await openReadOnlyDatabase(databasePath, singleInstance: false);
+          final rows = await db.rawQuery(
+            'SELECT * FROM (\n$safeQuery\n) LIMIT ?',
+            [cappedLimit + 1],
+          );
+          final returned = rows.take(cappedLimit).toList();
+          return {
+            'row_count': returned.length,
+            'rows': returned,
+            'truncated': rows.length > cappedLimit,
+            'row_limit': cappedLimit,
+          };
+        } on DatabaseException catch (e) {
+          final code = e.getResultCode();
+          // SQLite extended result codes store the primary code in the low byte.
+          if (code == null || (code & 0xff) != _sqliteBusy) rethrow;
+        } finally {
+          await db?.close();
+        }
+
+        if (retry == _busyRetryDelays.length ||
+            elapsed.elapsed + _busyRetryDelays[retry] >= _busyRetryWindow) {
+          return {'error': 'The database is busy. Try the query again.'};
+        }
+        await Future<void>.delayed(_busyRetryDelays[retry]);
+      }
     } catch (e) {
       return {'error': 'Query failed: $e'};
-    } finally {
-      await db?.close();
     }
   }
 }

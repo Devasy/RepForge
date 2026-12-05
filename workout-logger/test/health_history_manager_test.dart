@@ -16,6 +16,7 @@ class _StubHc implements IHealthConnectService {
   List<SleepPeriod> sleep;
   List<HealthSample> resting;
   List<HealthSample> heartRate;
+  int sleepReads = 0;
 
   _StubHc({
     this.granted = const {},
@@ -28,8 +29,10 @@ class _StubHc implements IHealthConnectService {
   Future<Set<HealthReadType>> grantedReadTypes() async => granted;
 
   @override
-  Future<List<SleepPeriod>> readSleepSessions(DateTime start, DateTime end) async =>
-      sleep.where((p) => p.end.isAfter(start) && p.start.isBefore(end)).toList();
+  Future<List<SleepPeriod>> readSleepSessions(DateTime start, DateTime end) async {
+    sleepReads++;
+    return sleep.where((p) => p.end.isAfter(start) && p.start.isBefore(end)).toList();
+  }
 
   @override
   Future<List<HealthSample>> readRestingHeartRate(DateTime start, DateTime end) async =>
@@ -135,12 +138,14 @@ void main() {
       // Other nights are zero-filled, keeping a stable 7-slot axis.
       final empty = bars.firstWhere((b) => b.date == DateTime(2026, 6, 10));
       expect(empty.totalMinutes, 0);
+      expect(empty.hasStageData, isFalse);
     });
 
     test('year view returns 12 monthly average bars', () async {
       final hc = _StubHc(
         granted: {HealthReadType.sleep},
         sleep: [
+          _night(DateTime(2027, 1, 1, 6), light: 480),
           // Two nights in March averaging to 400 total min.
           _night(DateTime(2026, 3, 10, 6), deep: 60, rem: 60, light: 180), // 300
           _night(DateTime(2026, 3, 20, 6), deep: 100, rem: 100, light: 300), // 500
@@ -154,6 +159,182 @@ void main() {
       expect(march.date, DateTime(2026, 3, 1));
       expect(march.totalMinutes, 400); // (300 + 500) / 2
       expect(bars[0].totalMinutes, 0); // January empty
+    });
+  });
+
+  group('sleepBarsInRange', () {
+    test('uses local session end dates across the month and excludes the upper bound', () async {
+      final start = DateTime(2026, 6, 1);
+      final end = DateTime(2026, 6, 4);
+      final mgr = HealthHistoryManager(
+        _StubHc(
+          granted: {HealthReadType.sleep},
+          sleep: [
+            _night(end, light: 60),
+            _night(DateTime(2026, 6, 2, 0), light: 60),
+            _night(DateTime(2026, 6, 3, 8).toUtc(), light: 200),
+            _night(DateTime(2026, 6, 1, 6).toUtc(), light: 480),
+            _night(start.subtract(const Duration(minutes: 1)), light: 90),
+          ],
+        ),
+        MockStorageService(),
+      );
+
+      final bars = await mgr.sleepBarsInRange(start, end);
+      expect(bars.map((bar) => bar.date), [
+        start,
+        DateTime(2026, 6, 2),
+        DateTime(2026, 6, 3),
+      ]);
+      expect(bars.map((bar) => bar.totalMinutes), [480, 60, 200]);
+      expect(bars.first.endedAt, DateTime(2026, 6, 1, 6));
+    });
+
+    test(
+      'counts overlapping records once and retains disjoint fragments',
+      () async {
+        final day = DateTime(2026, 6, 1);
+        final firstEnd = DateTime(2026, 6, 1, 4);
+        final overlappingEnd = DateTime(2026, 6, 1, 6);
+        final napEnd = DateTime(2026, 6, 1, 16);
+        final first = _night(firstEnd, light: 180, awake: 60);
+        final mgr = HealthHistoryManager(
+          _StubHc(
+            granted: {HealthReadType.sleep},
+            sleep: [
+              _night(napEnd, rem: 30),
+              SleepPeriod(start: DateTime(2026, 6, 1, 2), end: overlappingEnd),
+              first,
+              first,
+            ],
+          ),
+          MockStorageService(),
+        );
+
+        final bars = await mgr.sleepBarsInRange(day, DateTime(2026, 6, 2));
+        final bar = bars.single;
+        expect(bar.totalMinutes, 330);
+        expect(bar.lightMin, 180);
+        expect(bar.awakeMin, 60);
+        expect(bar.remMin, 30);
+        expect(bar.endedAt, napEnd);
+      },
+    );
+
+    test(
+      'deduplicates coverage across midnight and keeps precise stage times',
+      () async {
+        final start = DateTime(2026, 6, 1, 22);
+        final midnight = DateTime(2026, 6, 2);
+        final sleepEnd = DateTime(2026, 6, 2, 6);
+        final mgr = HealthHistoryManager(
+          _StubHc(
+            granted: {HealthReadType.sleep},
+            sleep: [
+              SleepPeriod(
+                start: start,
+                end: midnight,
+                lightMinutes: 120,
+                stageTimeline: [
+                  SleepStageInterval(start: start, end: midnight, stage: 'light'),
+                ],
+              ),
+              SleepPeriod(
+                start: DateTime(2026, 6, 1, 23),
+                end: sleepEnd,
+                remMinutes: 300,
+                deepMinutes: 120,
+                stageTimeline: [
+                  SleepStageInterval(
+                    start: DateTime(2026, 6, 1, 23),
+                    end: DateTime(2026, 6, 2, 1),
+                    stage: 'deep',
+                  ),
+                  SleepStageInterval(
+                    start: DateTime(2026, 6, 2, 1),
+                    end: sleepEnd,
+                    stage: 'rem',
+                  ),
+                ],
+              ),
+            ],
+          ),
+          MockStorageService(),
+        );
+
+        final bars = await mgr.sleepBarsInRange(midnight, DateTime(2026, 6, 3));
+        expect(bars.single.totalMinutes, 480);
+        expect(bars.single.deepMin, 60);
+        expect(bars.single.remMin, 300);
+        expect(bars.single.lightMin, 120);
+        expect(bars.single.endedAt, sleepEnd);
+      },
+    );
+  });
+
+  group('sleepBeforeWorkouts', () {
+    test('uses completed same-day fragments and retains workout keys', () async {
+      final date = DateTime(2026, 6, 1);
+      final nextDate = DateTime(2026, 6, 2);
+      final morning = DateTime(2026, 6, 1, 6).toUtc();
+      final evening = DateTime(2026, 6, 1, 18);
+      final hc = _StubHc(
+        granted: {HealthReadType.sleep},
+        sleep: [
+          _night(DateTime(2026, 5, 31, 6), deep: 90),
+          _night(morning, light: 360),
+          SleepPeriod(
+            start: DateTime(2026, 6, 1, 14),
+            end: DateTime(2026, 6, 1, 15),
+          ),
+        ],
+      );
+      final mgr = HealthHistoryManager(hc, MockStorageService());
+
+      final results = await mgr.sleepBeforeWorkouts(date, nextDate, [
+        DateTime(2026, 6, 1, 5),
+        morning,
+        evening,
+        nextDate,
+      ]);
+
+      expect(results.keys, [morning, evening]);
+      expect(results[morning]!.totalMinutes, 360);
+      expect(results[morning]!.deepMin, 0);
+      expect(results[morning]!.hasStageData, isTrue);
+      expect(results[morning]!.endedAt, morning.toLocal());
+      expect(results[evening]!.totalMinutes, 420);
+      expect(results[evening]!.hasStageData, isFalse);
+      expect(hc.sleepReads, 1);
+    });
+
+    test('ignores a later overlap before deciding stage coverage', () async {
+      final date = DateTime(2026, 6, 1);
+      final start = DateTime(2026, 6, 1, 1);
+      final endedAt = DateTime(2026, 6, 1, 5);
+      final workout = DateTime(2026, 6, 1, 6);
+      final mgr = HealthHistoryManager(
+        _StubHc(
+          granted: {HealthReadType.sleep},
+          sleep: [
+            SleepPeriod(start: start, end: endedAt),
+            SleepPeriod(
+              start: start,
+              end: DateTime(2026, 6, 1, 7),
+              lightMinutes: 360,
+            ),
+          ],
+        ),
+        MockStorageService(),
+      );
+
+      final results = await mgr.sleepBeforeWorkouts(date, DateTime(2026, 6, 2), [
+        workout,
+      ]);
+
+      expect(results[workout]!.totalMinutes, 240);
+      expect(results[workout]!.hasStageData, isFalse);
+      expect(results[workout]!.endedAt, endedAt);
     });
   });
 

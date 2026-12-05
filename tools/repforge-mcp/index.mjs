@@ -4,6 +4,8 @@ import { StdioServerTransport, serveStdio } from '@modelcontextprotocol/server/s
 import { Phone, PhoneError, parsePairingCode } from './phone.mjs';
 
 const instructions = 'RepForge connects to the paired phone and reads actual workout data. '
+  + 'For broad date-range audits, use run_sql_query when available. Aggregate on the phone and page detailed reads by date and ID. '
+  + 'Use dedicated tools for the saved program, displayed goals and PRs, or simple lookups. '
   + 'Training changes require approval in RepForge. When status is awaiting_approval, '
   + 'ask the user to review the change on the phone and use repforge_get_operation after they act. '
   + 'Do not rerun the write or report the change saved until the operation reports applied. '

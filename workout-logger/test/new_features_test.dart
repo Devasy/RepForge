@@ -69,6 +69,16 @@ class FakeStorageService implements IStorageService {
 }
 
 class FakeHealthConnectService implements IHealthConnectService {
+  FakeHealthConnectService({this.sleep = const []});
+  final List<SleepPeriod> sleep;
+
+  @override
+  Future<List<SleepPeriod>> readSleepSessions(
+    DateTime start,
+    DateTime end,
+  ) async => sleep
+      .where((p) => p.end.isAfter(start) && p.start.isBefore(end))
+      .toList();
   @override
   Future<Set<HealthReadType>> grantedReadTypes() async => {
     HealthReadType.sleep,
@@ -343,6 +353,123 @@ void main() {
 
       expect(res.containsKey('error'), isTrue);
       expect(res['error'], contains('Health Connect'));
+    });
+
+    test(
+      'health metrics return observed nights in the rolling range',
+      () async {
+        final now = DateTime.now();
+        final morning = DateTime(now.year, now.month, now.day - 1, 8);
+        final hh = HealthHistoryManager(
+          FakeHealthConnectService(
+            sleep: [
+              SleepPeriod(
+                start: morning.subtract(const Duration(hours: 7)),
+                end: morning,
+              ),
+              SleepPeriod(
+                start: morning.add(const Duration(hours: 41)),
+                end: morning.add(const Duration(days: 2)),
+              ),
+            ],
+          ),
+          storage,
+        );
+        final result = await CoachToolService(
+          workoutProvider: wp,
+          prManager: pr,
+          healthHistory: hh,
+        ).handleCall(FunctionCall('get_health_metrics', {'days': 14}));
+        expect(result['record_count'], 1);
+        expect(result['missing_nights'], 13);
+        final night = (result['sleep_records'] as List).single as Map;
+        expect(night['date'], HealthHistoryManager.dateKey(morning));
+        expect(night['total_hours'], 7);
+      },
+    );
+
+    test('correlation pairs prior sleep and selected pull-up load', () async {
+      final now = DateTime.now();
+      final mornings = [
+        for (var i = 6; i >= 4; --i)
+          DateTime(now.year, now.month, now.day - i, 8),
+      ];
+      storage.exercises = [
+        ExerciseDatabase.getAll().firstWhere((e) => e.id == 'pull_ups'),
+      ];
+      storage.sessions = [
+        for (var i = 0; i < mornings.length; ++i)
+          WorkoutSession(
+            id: 'pull-$i',
+            date: mornings[i].add(Duration(hours: i == 0 ? -1 : 1)),
+            duration: 30,
+            exercises: [
+              ExerciseLog(
+                exerciseId: 'pull_ups',
+                sets: [
+                  WorkoutSet(weight: 5, assistWeight: 5, reps: 13),
+                  WorkoutSet(weight: 0, assistWeight: 0, reps: 5 + i),
+                ],
+              ),
+            ],
+          ),
+      ];
+      await wp.loadAllData();
+      final hh = HealthHistoryManager(
+        FakeHealthConnectService(
+          sleep: [
+            for (var i = 0; i < mornings.length; ++i)
+              SleepPeriod(
+                start: mornings[i].subtract(Duration(hours: 6 + i)),
+                end: mornings[i],
+              ),
+            SleepPeriod(
+              start: mornings[1].add(const Duration(hours: 6)),
+              end: mornings[1].add(const Duration(hours: 7)),
+            ),
+          ],
+        ),
+        storage,
+      );
+      final service = CoachToolService(
+        workoutProvider: wp,
+        prManager: pr,
+        healthHistory: hh,
+      );
+      final result = await service.handleCall(
+        FunctionCall('analyze_health_workout_correlation', {
+          'days': 14,
+          'x_metric': 'sleep_hours',
+          'y_metric': 'exercise_max_reps',
+          'exercise_name': 'Pull-ups',
+          'load_scope': 'unassisted',
+        }),
+      );
+      expect(result['sample_count'], 2, reason: result.toString());
+      final points = result['points'] as List;
+      expect(points.map((p) => p['y']), [6, 7]);
+      expect(points.map((p) => p['x']), [7, 8]);
+
+      final rawWeight = await service.handleCall(
+        FunctionCall('analyze_health_workout_correlation', {
+          'days': 14,
+          'x_metric': 'sleep_hours',
+          'y_metric': 'exercise_max_weight',
+          'exercise_name': 'Pull-ups',
+        }),
+      );
+      expect(rawWeight['error'], contains('Insufficient paired data'));
+
+      final unknownDeep = await service.handleCall(
+        FunctionCall('analyze_health_workout_correlation', {
+          'days': 14,
+          'x_metric': 'deep_sleep_min',
+          'y_metric': 'exercise_max_reps',
+          'exercise_name': 'Pull-ups',
+          'load_scope': 'unassisted',
+        }),
+      );
+      expect(unknownDeep['sample_count'], 0);
     });
 
     test('analyze_health_workout_correlation returns an error for '
