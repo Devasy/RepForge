@@ -315,7 +315,7 @@ class HealthConnectService
               break;
           }
         }
-        final hasStages = r.samples.isNotEmpty;
+        final hasStages = timeline.isNotEmpty;
         final period = SleepPeriod(
           start: r.startTime,
           end: r.endTime,

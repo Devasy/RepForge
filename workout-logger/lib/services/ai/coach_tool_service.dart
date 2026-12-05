@@ -520,7 +520,7 @@ class CoachToolService {
               'load_kg': Schema.number(
                 description:
                     'Fixed load in kg required for max reps outside the unassisted scope. '
-                    'Uses assistance kg for assisted or added kg for weighted.',
+                    'Assisted compares normalized sets without added load. Weighted uses added kg.',
                 nullable: true,
               ),
               'days': Schema.integer(
@@ -822,9 +822,7 @@ class CoachToolService {
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day - days + 1);
     final end = DateTime(now.year, now.month, now.day + 1);
-    final bars = (await hh.sleepBarsInRange(start, end))
-        .where((bar) => bar.endedAt != null && !bar.endedAt!.isAfter(now))
-        .toList();
+    final bars = await hh.sleepBarsInRange(start, end, completedBy: now);
     return {
       'days': days,
       'start_date': _d(start),
@@ -922,7 +920,11 @@ class CoachToolService {
     final hh = _hh;
     final sleepByWorkout = hh == null
         ? <DateTime, SleepDayBar>{}
-        : await hh.sleepBeforeWorkouts(start, end, sessions.map((session) => session.date));
+        : await hh.sleepBeforeWorkouts(
+            start: start,
+            end: end,
+            workoutStarts: sessions.map((session) => session.date),
+          );
 
     final points = <Map<String, Object?>>[];
     final xVals = <double>[];
@@ -948,10 +950,10 @@ class CoachToolService {
         'workout_volume' => session.totalVolume,
         _ => _correlationExerciseMetric(
           session,
-          exercise!.id,
-          scope!,
-          byReps,
-          loadKg,
+          exerciseId: exercise!.id,
+          scope: scope!,
+          byReps: byReps,
+          loadKg: loadKg,
         ),
       };
       if (y <= 0) continue;
@@ -989,10 +991,14 @@ class CoachToolService {
 
     final xStd = math.sqrt(xVarSum / (n - 1));
     final yStd = math.sqrt(yVarSum / (n - 1));
-    final r = (xVarSum > 0 && yVarSum > 0)
+    final varyingX = xVals.any((value) => value != xVals.first);
+    final varyingY = yVals.any((value) => value != yVals.first);
+    final r = varyingX && varyingY && xVarSum > 0 && yVarSum > 0
         ? covSum / math.sqrt(xVarSum * yVarSum)
         : null;
-    final slope = xVarSum > 0 ? covSum / xVarSum : null;
+    final slope = varyingX && xVarSum > 0
+        ? (varyingY ? covSum / xVarSum : 0.0)
+        : null;
     final corrType = switch (r) {
       null => 'undefined_constant_series',
       >= 0.7 => 'strong_positive',
@@ -1028,18 +1034,21 @@ class CoachToolService {
   }
 
   double _correlationExerciseMetric(
-    WorkoutSession session,
-    String exerciseId,
-    CoachSetLoad scope,
-    bool byReps,
-    double? loadKg,
-  ) {
+    WorkoutSession session, {
+    required String exerciseId,
+    required CoachSetLoad scope,
+    required bool byReps,
+    required double? loadKg,
+  }) {
     var best = 0.0;
     for (final log in session.exercises.where(
       (log) => log.exerciseId == exerciseId,
     )) {
       for (final set in log.sets) {
-        if (set.isTimeBased || classifyCoachSetLoad(exerciseId, set) != scope) {
+        if (set.isTimeBased ||
+            classifyCoachSetLoad(exerciseId, set) != scope ||
+            (scope == CoachSetLoad.assisted &&
+                (set.loadEncodingVersion != 1 || (set.extraWeight ?? 0) > 0))) {
           continue;
         }
         final load = switch (scope) {

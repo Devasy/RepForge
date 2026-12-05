@@ -472,6 +472,117 @@ void main() {
       expect(unknownDeep['sample_count'], 0);
     });
 
+    test('constant sleep has no numerical correlation or trendline', () async {
+      final now = DateTime.now();
+      final days = [
+        for (var i = 6; i >= 4; --i)
+          DateTime(now.year, now.month, now.day - i, 8),
+      ];
+      storage.sessions = [
+        for (var i = 0; i < days.length; i++)
+          WorkoutSession(
+            id: 'constant-$i',
+            date: days[i].add(const Duration(hours: 1)),
+            duration: 10 * (i + 1),
+            exercises: [],
+          ),
+      ];
+      await wp.loadAllData();
+      final service = CoachToolService(
+        workoutProvider: wp,
+        prManager: pr,
+        healthHistory: HealthHistoryManager(
+          FakeHealthConnectService(
+            sleep: [
+              for (final end in days)
+                SleepPeriod(
+                  start: end.subtract(const Duration(minutes: 6)),
+                  end: end,
+                ),
+            ],
+          ),
+          storage,
+        ),
+      );
+      final result = await service.handleCall(
+        FunctionCall('analyze_health_workout_correlation', {
+          'y_metric': 'session_duration',
+        }),
+      );
+      expect(result['sample_count'], 3);
+      expect(result['pearson_r'], isNull);
+      expect(result['trendline'], isNull);
+    });
+
+    test('fixed assistance excludes legacy and mixed-load sets', () async {
+      final now = DateTime.now();
+      final days = [
+        for (var i = 6; i >= 5; --i)
+          DateTime(now.year, now.month, now.day - i, 8),
+      ];
+      storage.exercises = [
+        ExerciseDatabase.getAll().firstWhere(
+          (exercise) => exercise.id == 'pull_ups',
+        ),
+      ];
+      storage.sessions = [
+        for (var i = 0; i < days.length; i++)
+          WorkoutSession(
+            id: 'assisted-$i',
+            date: days[i].add(const Duration(hours: 1)),
+            duration: 30,
+            exercises: [
+              ExerciseLog(
+                exerciseId: 'pull_ups',
+                sets: [
+                  WorkoutSet(
+                    weight: 15,
+                    assistWeight: 15,
+                    bodyWeightAtLog: 70,
+                    reps: 5 + i,
+                  ),
+                  WorkoutSet(
+                    weight: 15,
+                    assistWeight: 15,
+                    bodyWeightAtLog: 70,
+                    extraWeight: 4,
+                    reps: 15,
+                  ),
+                  WorkoutSet(weight: 15, assistWeight: 15, reps: 17),
+                ],
+              ),
+            ],
+          ),
+      ];
+      await wp.loadAllData();
+      final service = CoachToolService(
+        workoutProvider: wp,
+        prManager: pr,
+        healthHistory: HealthHistoryManager(
+          FakeHealthConnectService(
+            sleep: [
+              for (var i = 0; i < days.length; i++)
+                SleepPeriod(
+                  start: days[i].subtract(Duration(hours: 7 + i)),
+                  end: days[i],
+                ),
+            ],
+          ),
+          storage,
+        ),
+      );
+      final result = await service.handleCall(
+        FunctionCall('analyze_health_workout_correlation', {
+          'y_metric': 'exercise_max_reps',
+          'exercise_name': 'Pull-ups',
+          'load_scope': 'assisted',
+          'load_kg': 15,
+        }),
+      );
+      expect(result['sample_count'], 2);
+      expect((result['points'] as List).map((point) => point['y']), [5, 6]);
+    });
+
     test('analyze_health_workout_correlation returns an error for '
         'insufficient paired data instead of fabricating a result', () async {
       // Regression test: this tool used to fall back to synthetic data when
