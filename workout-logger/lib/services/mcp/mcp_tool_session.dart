@@ -126,14 +126,18 @@ class McpToolSession {
       return _error('Earlier reads are still running. Try again shortly.');
     }
     _runningReads++;
-    onActivity(name, 'Called', call.arguments);
+    // Persist a single summary after executing the read. An activity write
+    // at dispatch can contend with the same read's SQLite connection.
     final execution = _execute(tool, call).whenComplete(() => _runningReads--);
     final result = await execution.timeout(
       toolTimeout,
       onTimeout: () => {'error': 'RepForge tool timed out.'},
     );
     if (_cancellation.isCancelled) return _error('This pairing has ended.');
-    onActivity(name, result['error'] == null ? 'Result' : 'Failed', result);
+    onActivity(name, result['error'] == null ? 'Result' : 'Failed', {
+      'arguments': call.arguments,
+      'result': result,
+    });
     return _response(result, isError: result['error'] != null);
   }
 

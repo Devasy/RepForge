@@ -38,15 +38,20 @@ void main() {
   late _Tool write;
   late McpToolSession session;
   late List<String> events;
+  late List<JsonMap> activityDetails;
 
   setUp(() {
     read = _Tool('read', ToolEffect.read);
     write = _Tool('write', ToolEffect.write);
     events = [];
+    activityDetails = [];
     session = McpToolSession(
       registry: ToolRegistry([read, write]),
       onApprovalsChanged: () {},
-      onActivity: (tool, title, _) => events.add('$tool:$title'),
+      onActivity: (tool, title, details) {
+        events.add('$tool:$title');
+        activityDetails.add(details);
+      },
       toolTimeout: const Duration(milliseconds: 30),
     );
     addTearDown(session.close);
@@ -68,6 +73,21 @@ void main() {
     expect(read.runs, 0);
     expect(_data(await session.call('read', {'value': 'ok'})), {'value': 'ok'});
     expect(read.runs, 1);
+  });
+
+  test('a read logs its arguments and result once after execution', () async {
+    final blocked = Completer<void>();
+    read.waitToFinish = blocked.future;
+    final reply = session.call('read', {'value': 'audit'});
+    expect(events, isEmpty);
+    blocked.complete();
+
+    expect(_data(await reply), {'value': 'audit'});
+    expect(events, ['read:Result']);
+    expect(activityDetails.single, {
+      'arguments': {'value': 'audit'},
+      'result': {'value': 'audit'},
+    });
   });
 
   test('write waits for a phone decision and can apply only once', () async {
@@ -140,6 +160,8 @@ void main() {
     final reply = await session.call('read', {'value': 'waiting'});
     expect(reply['isError'], isTrue);
     expect(_data(reply)['error'], contains('timed out'));
+    expect(events, ['read:Failed']);
+    expect(activityDetails.single['arguments'], {'value': 'waiting'});
     blocked.complete();
   });
 
