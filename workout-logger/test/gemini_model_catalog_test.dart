@@ -130,8 +130,15 @@ void main() {
               'models': [
                 for (final name
                     in second
-                        ? ['gemini-3.7-flash']
+                        ? [
+                            'gemini-3.6-flash',
+                            'gemini-3.7-flash',
+                            'gemini-2.5-flash-lite',
+                            'gemini-4-hydrogen',
+                          ]
                         : [
+                            'gemini-helium',
+                            'gemini-4-carbon',
                             'gemini-3.8-flash',
                             'gemini-3.8-flash-tts',
                             'gemini-3.8-flash-preview',
@@ -150,8 +157,10 @@ void main() {
         }),
       );
       expect((await catalog.discover('test-key')).map((entry) => entry.$1), [
+        'gemini-helium',
+        'gemini-4-hydrogen',
         'gemini-3.8-flash',
-        'gemini-3.7-flash',
+        'gemini-3.6-flash',
         'gemini-3.5-flash-lite',
       ]);
     },

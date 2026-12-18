@@ -126,7 +126,12 @@ void main() {
               .toList();
           if (enabled) {
             expect((await reply).join(), 'OK');
-            expect(models, ['gemini-3.8-flash', 'gemini-3.7-flash']);
+            expect(models, [
+              'gemini-3.8-flash',
+              backend == GeminiBackend.vertexExpress
+                  ? 'gemini-3.7-flash'
+                  : 'gemini-3.6-flash',
+            ]);
           } else {
             await expectLater(reply, throwsA(isA<AiFailure>()));
             expect(models, ['gemini-3.8-flash']);

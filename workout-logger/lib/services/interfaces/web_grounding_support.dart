@@ -1,4 +1,5 @@
 bool supportsGeminiWebGrounding(String model) {
+  if (const {'gemini-helium', 'gemini-4-hydrogen'}.contains(model)) return true;
   final match = RegExp(
     r'^gemini-(\d+)\.\d+-flash(?:-lite)?$',
   ).firstMatch(model);

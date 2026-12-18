@@ -50,6 +50,10 @@ The shared parser uses:
 ^(?:models/)?(gemini-([0-9]+)\.([0-9]+)-flash(-lite)?)$
 ```
 
+It also accepts two codenamed free-tier models by exact ID: `gemini-helium` and
+`gemini-4-hydrogen`. They rank above the numbered Flash models. Gemini 4 Carbon
+and Neon are left out because Google does not offer them on the free tier.
+
 The complete string must match. Captures provide the canonical model ID, major
 version, minor version, and optional Lite variant. Versions sort numerically,
 with full Flash before Lite at the same version. Selection changes also validate
@@ -62,6 +66,13 @@ suffixed model names, even if they support `generateContent`. A general-purpose
 chat model may still understand audio input; that does not make it a specialized
 transcription endpoint. The model list does not advertise every tool/thinking
 capability, so those still depend on the app's Gemini request handling.
+
+Presets, retired IDs, thinking levels and fallback order live in
+`lib/services/ai/gemini_models.dart`. Discovery hides retired AI Studio models
+and the 2.x family, which Google limits to past users. When settings load, a
+saved retired ID resolves to the replacement in Google's deprecation table.
+Vertex AI Express keeps its own presets. To check every preset against the real
+API, set `GEMINI_API_KEY` and run `flutter test test/gemini_live_models_test.dart`.
 
 Refresh preserves the selected model and never automatically switches to the
 newest entry. On discovery failure the picker retains its local fallback list.

@@ -206,6 +206,7 @@ class WorkoutLoggerApp extends StatelessWidget {
       'configuredThinkingLevel': _geminiService.thinkingLevel,
       'provider': _geminiService.backend.name,
       'allowModelFallbacks': _geminiService.allowModelFallbacks,
+      'webSearchEnabled': _geminiService.webSearchEnabled,
     },
     store: AppCheckpointStore(_storageService),
     maxModelCalls: () => _geminiService.maxToolRounds,
@@ -347,6 +348,7 @@ class _AppInitializerState extends State<AppInitializer> {
         maxToolRounds: settings.geminiMaxToolRounds,
         thinkingLevel: settings.geminiThinkingLevel,
         allowModelFallbacks: settings.allowModelFallbacks,
+        webSearchEnabled: settings.webSearchEnabled,
       );
       try {
         await gemini.loadUsage();

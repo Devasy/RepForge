@@ -324,6 +324,7 @@ class GeminiModelProvider implements ModelProvider {
     final visited = <String>{model};
     final clock = Stopwatch()..start();
     var retries = 0;
+    final probed = <String>{};
     while (true) {
       cancellation.check();
       if (clock.elapsed >= maxRequestTime) throw _timeoutFailure;
@@ -377,19 +378,27 @@ class GeminiModelProvider implements ModelProvider {
           'elapsedMs': clock.elapsedMilliseconds,
         });
         if (received || clock.elapsed >= maxRequestTime) rethrow;
+        final quota = failure is _HttpFailure ? failure.quota : null;
+        // A second 429 without search means search was not the cause.
+        if (quota != null && probed.contains(model)) {
+          unavailableGoogleSearchModels.remove(model);
+        }
+        // Google often omits quota details when only search is unavailable.
+        final searchSuspected =
+            quota?.kind == 'unknown' && !probed.contains(model);
         if (body == null &&
-            failure is _HttpFailure &&
-            failure.quota?.searchOnly == true &&
+            (quota?.searchOnly == true || searchSuspected) &&
             _searchEnabled(model) &&
             !_hasServerTools(contents)) {
+          if (searchSuspected) probed.add(model);
           unavailableGoogleSearchModels.add(model);
           _diagnose({
             'event': 'search_unavailable',
             'model': model,
-            'reason': 'search_quota',
+            'reason': searchSuspected ? 'unidentified_quota' : 'search_quota',
           });
           yield const ModelStatus(
-            'Web search quota reached. Continuing with your workout tools…',
+            'Web search is unavailable. Continuing with your workout tools…',
           );
           continue;
         }

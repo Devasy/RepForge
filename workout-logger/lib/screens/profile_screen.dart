@@ -377,6 +377,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           maxToolRounds: settings.geminiMaxToolRounds,
           thinkingLevel: settings.geminiThinkingLevel,
           allowModelFallbacks: settings.allowModelFallbacks,
+          webSearchEnabled: settings.webSearchEnabled,
         );
         await prManager?.load();
         await conversations?.loadConversations();

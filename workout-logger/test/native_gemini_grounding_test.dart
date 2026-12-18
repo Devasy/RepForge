@@ -303,13 +303,28 @@ void main() {
           }
           finalBody = jsonDecode(incoming.body) as Map<String, dynamic>;
           return http.Response(
-            sse([
-              {'text': 'Workout reply'},
-            ]),
+            jsonEncode({
+              'candidates': [
+                {
+                  'content': {
+                    'role': 'model',
+                    'parts': [
+                      {'text': 'Workout reply'},
+                    ],
+                  },
+                  'finishReason': 'STOP',
+                },
+              ],
+            }),
             200,
           );
         }),
-      )..init('fake-key', model: 'gemini-3.8-flash', allowModelFallbacks: true);
+      )..init(
+          'fake-key',
+          backend: GeminiBackend.vertexExpress,
+          model: 'gemini-3.8-flash',
+          allowModelFallbacks: true,
+        );
       addTearDown(service.dispose);
       final events = await service
           .stream(
@@ -326,6 +341,7 @@ void main() {
         'gemini-3.6-flash',
         'gemini-3.5-flash',
         'gemini-3.5-flash-lite',
+        'gemini-3.1-flash-lite',
         'gemini-2.5-flash',
       ]);
       expect(service.currentModel, 'gemini-2.5-flash');
@@ -405,6 +421,56 @@ void main() {
       expect(service.supportsWebGrounding, isTrue);
     },
   );
+
+  for (final searchIsTheCause in [true, false]) {
+    test(
+      'a 429 without quota details is probed without search ($searchIsTheCause)',
+      () async {
+        final searched = <bool>[];
+        final service = GeminiAiService(
+          modelClientFactory: () => MockClient((incoming) async {
+            final body = jsonDecode(incoming.body) as Map<String, dynamic>;
+            searched.add(body.containsKey('toolConfig'));
+            if (searched.last || !searchIsTheCause) {
+              return http.Response(
+                '{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}',
+                429,
+              );
+            }
+            return http.Response(
+              sse([
+                {'text': 'Local workout reply'},
+              ]),
+              200,
+            );
+          }),
+        )..init('fake-key', model: 'gemini-helium');
+        addTearDown(service.dispose);
+        Future<List<ModelEvent>> send() => service
+            .stream(
+              request('gemini-helium', [
+                ModelMessage(role: 'user', text: 'Hello'),
+              ]),
+              CancellationToken(),
+            )
+            .toList();
+        if (searchIsTheCause) {
+          final events = await send();
+          expect(
+            events.whereType<ModelText>().single.text,
+            'Local workout reply',
+          );
+          expect(searched, [true, false]);
+          await send();
+          expect(searched, [true, false, false]);
+        } else {
+          await expectLater(send(), throwsA(isA<GeminiFailure>()));
+          expect(searched.where((s) => !s), hasLength(1));
+        }
+        expect(service.supportsWebGrounding, !searchIsTheCause);
+      },
+    );
+  }
 
   test(
     'grounding history keeps sources while suggestions remain live-only',

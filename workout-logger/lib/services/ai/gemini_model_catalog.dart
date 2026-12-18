@@ -1,5 +1,8 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
+
+import 'gemini_models.dart';
 
 /// Allowlist grammar for stable general-purpose chat models. Unknown suffixes
 /// are rejected, even if the API says the model supports generateContent.
@@ -14,7 +17,17 @@ class GeminiChatModelName {
     r'^(?:models/)?(gemini-([0-9]+)\.([0-9]+)-flash(-lite)?)$',
   );
 
+  // Codenamed free-tier chat models, with the rank used to sort them.
+  static const _codenames = {
+    'gemini-helium': (4, 1),
+    'gemini-4-hydrogen': (4, 0),
+  };
+
   static GeminiChatModelName? parse(String name) {
+    final id = name.startsWith('models/') ? name.substring(7) : name;
+    if (_codenames[id] case (final major, final minor)) {
+      return GeminiChatModelName(id, major, minor, false);
+    }
     final match = _pattern.firstMatch(name);
     if (match == null || match.end != name.length) return null;
     return GeminiChatModelName(
@@ -59,10 +72,10 @@ class GeminiModelCatalog {
         if (model is! Map) continue;
         final name = model['name'];
         final parsed = name is String ? GeminiChatModelName.parse(name) : null;
-        // Stable general-purpose Flash variants only. Excludes Live, TTS,
-        // image, preview and experimental models requiring different APIs.
+        // Excludes retired, paid-only and specialized (Live, TTS, image) models.
         final methods = model['supportedGenerationMethods'];
         if (parsed == null ||
+            !isOfferedOnAiStudio(parsed.id) ||
             methods is! List ||
             !methods.contains('generateContent')) {
           continue;

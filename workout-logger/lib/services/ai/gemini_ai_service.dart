@@ -3,9 +3,11 @@
 import 'dart:convert';
 export 'package:ai_orchestration_gemini/ai_orchestration_gemini.dart'
     show GeminiBackend;
+export 'gemini_models.dart';
 import 'package:ai_orchestration/ai_orchestration.dart';
 import 'package:ai_orchestration_gemini/ai_orchestration_gemini.dart';
 import 'ai_failure.dart';
+import 'gemini_models.dart';
 import '../debug_log_buffer.dart';
 import 'orchestration/legacy_chat.dart';
 import '../interfaces/web_grounding_support.dart';
@@ -19,78 +21,11 @@ import '../../models/models.dart';
 import '../interfaces/ai_service_interface.dart';
 import '../interfaces/storage_service_interface.dart';
 
-// Ordered list of available Gemini models shown in the picker.
-const kGeminiModels = [
-  ('gemini-2.5-flash-lite', 'Gemini 2.5 Flash Lite'),
-  ('gemini-2.5-flash', 'Gemini 2.5 Flash'),
-  ('gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite'),
-  ('gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite'),
-  ('gemini-3.5-flash', 'Gemini 3.5 Flash'),
-  ('gemini-3.6-flash', 'Gemini 3.6 Flash'),
-  ('gemini-3.7-flash', 'Gemini 3.7 Flash'),
-  ('gemini-3.8-flash', 'Gemini 3.8 Flash'),
-];
-
-// Ordered fastest/cheapest → most thorough. Matches the Gemini API's own
-// thinkingLevel scale (gemini-2.x models don't use this — see
-// supportedThinkingLevels).
-const kThinkingLevels = ['minimal', 'low', 'medium', 'high'];
-
-// Fastest level available on the default model.
-const kDefaultThinkingLevel = 'minimal';
-
-/// Thinking levels [model] accepts, in kThinkingLevels order. Empty for
-/// gemini-2.x models, which use the older thinkingBudget shape and don't
-/// support thinkingLevel at all. gemini-3.7-flash is the first 3.x model
-/// that doesn't support 'minimal' — sending it returns an API error.
-List<String> supportedThinkingLevels(String model) {
-  if (model.startsWith('gemini-2')) return const [];
-  final version = RegExp(r'^gemini-(\d+)\.(\d+)-flash$').firstMatch(model);
-  if (version != null &&
-      (int.parse(version.group(1)!) > 3 ||
-          (version.group(1) == '3' && int.parse(version.group(2)!) >= 7))) {
-    return const ['low', 'medium', 'high'];
-  }
-  return kThinkingLevels;
-}
-
-/// Snaps [level] to a value [model] actually supports, falling back to the
-/// model's fastest supported level if [level] isn't valid for it. Returns
-/// [level] unchanged for models with no thinkingLevel support at all.
-String clampThinkingLevel(String model, String level) {
-  final supported = supportedThinkingLevels(model);
-  if (supported.isEmpty || supported.contains(level)) return level;
-  return supported.first;
-}
-
-// Default to the latest GA model.
-const kDefaultGeminiModel = 'gemini-3.6-flash';
-
 // Default/minimum/maximum upper bound on tool-resolution rounds per user
 // turn, to bound runaway loops. User-configurable via Profile → AI Features.
 const int kDefaultMaxToolRounds = 5;
 const int kMinMaxToolRounds = 3;
 const int kMaxMaxToolRounds = 25;
-
-String? getFallbackModel(String currentModel) {
-  switch (currentModel) {
-    case 'gemini-3.8-flash':
-      return 'gemini-3.7-flash';
-    case 'gemini-3.7-flash':
-      return 'gemini-3.6-flash';
-    case 'gemini-3.6-flash':
-      return 'gemini-3.5-flash';
-    case 'gemini-3.5-flash':
-      return 'gemini-3.5-flash-lite';
-    case 'gemini-3.5-flash-lite':
-      return 'gemini-2.5-flash';
-    case 'gemini-3.1-flash-lite':
-    case 'gemini-2.5-flash':
-      return 'gemini-2.5-flash-lite';
-    default:
-      return null;
-  }
-}
 
 /// Combines adjacent user turns after an interrupted reply, as Gemini expects.
 @visibleForTesting
@@ -140,6 +75,15 @@ class GeminiAiService extends ChangeNotifier
   String _model = kDefaultGeminiModel;
   final _unavailableGoogleSearchModels = <String>{};
   int _maxToolRounds = kDefaultMaxToolRounds;
+  bool _webSearchEnabled = true;
+  bool get webSearchEnabled => _webSearchEnabled;
+  void updateWebSearchEnabled(bool enabled) {
+    _webSearchEnabled = enabled;
+    // Turning search back on gives a previously refused key another try.
+    if (enabled) _unavailableGoogleSearchModels.clear();
+    notifyListeners();
+  }
+
   bool _allowModelFallbacks = false;
   bool get allowModelFallbacks => _allowModelFallbacks;
   void updateAllowModelFallbacks(bool enabled) {
@@ -187,6 +131,7 @@ class GeminiAiService extends ChangeNotifier
     int maxToolRounds = kDefaultMaxToolRounds,
     String thinkingLevel = kDefaultThinkingLevel,
     bool allowModelFallbacks = false,
+    bool webSearchEnabled = true,
   }) {
     _unavailableGoogleSearchModels.clear();
     _backend = backend;
@@ -195,6 +140,7 @@ class GeminiAiService extends ChangeNotifier
     _model = model;
     _maxToolRounds = maxToolRounds.clamp(kMinMaxToolRounds, kMaxMaxToolRounds);
     _allowModelFallbacks = allowModelFallbacks;
+    _webSearchEnabled = webSearchEnabled;
     _thinkingLevel = clampThinkingLevel(_model, thinkingLevel);
   }
 
@@ -379,6 +325,7 @@ class GeminiAiService extends ChangeNotifier
 
   @override
   bool get supportsWebGrounding =>
+      _webSearchEnabled &&
       supportsGeminiWebGrounding(_model) &&
       !_unavailableGoogleSearchModels.contains(_model);
 
@@ -401,7 +348,9 @@ class GeminiAiService extends ChangeNotifier
           : {'thinkingLevel': clampThinkingLevel(model, _thinkingLevel)},
     },
     fallbackModel: (model) =>
-        _allowModelFallbacks ? getFallbackModel(model) : null,
+        _allowModelFallbacks
+        ? getFallbackModel(model, backend: _backend)
+        : null,
     onModelChanged: (model) {
       _model = model;
       _thinkingLevel = clampThinkingLevel(model, _thinkingLevel);
@@ -420,12 +369,24 @@ class GeminiAiService extends ChangeNotifier
     },
   );
 
+  // Gemini rejects signed search history sent without the search tool.
+  static bool _continuesSearch(ModelRequest request) =>
+      request.messages.any((message) {
+        final gemini = message.providerData['gemini'];
+        final parts = gemini is Map ? gemini['parts'] : null;
+        return parts is List &&
+            parts.any((part) => part is Map && part.containsKey('toolCall'));
+      });
+
   @override
   Stream<ModelEvent> stream(
     ModelRequest request,
     CancellationToken cancellation, {
     void Function(JsonMap)? onDiagnostic,
-  }) => _modelProvider(onDiagnostic: onDiagnostic).stream(
+  }) => _modelProvider(
+    enableWebSearch: _webSearchEnabled || _continuesSearch(request),
+    onDiagnostic: onDiagnostic,
+  ).stream(
     ModelRequest(
       modelId: _model,
       systemPrompt: request.systemPrompt,
