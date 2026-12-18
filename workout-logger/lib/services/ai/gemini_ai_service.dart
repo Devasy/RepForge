@@ -1,16 +1,21 @@
 // Gemini settings, usage and generation facade; execution belongs to AgentRuntime.
 
 import 'dart:convert';
+
 export 'package:ai_orchestration_gemini/ai_orchestration_gemini.dart'
     show GeminiBackend;
+
 export 'gemini_models.dart';
+
 import 'package:ai_orchestration/ai_orchestration.dart';
 import 'package:ai_orchestration_gemini/ai_orchestration_gemini.dart';
+
 import 'ai_failure.dart';
 import 'gemini_models.dart';
 import '../debug_log_buffer.dart';
 import 'orchestration/legacy_chat.dart';
 import '../interfaces/web_grounding_support.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:google_generative_ai/google_generative_ai.dart'
     show Content, FunctionCall, Tool;
@@ -73,14 +78,15 @@ class GeminiAiService extends ChangeNotifier
   GeminiBackend get backend => _backend;
   Map<String, dynamic> get effectiveThinkingConfig => _thinkingConfig;
   String _model = kDefaultGeminiModel;
-  final _unavailableGoogleSearchModels = <String>{};
+  // Replaced, not cleared, so running requests cannot report into a new setup.
+  var _unavailableGoogleSearchModels = <String>{};
   int _maxToolRounds = kDefaultMaxToolRounds;
   bool _webSearchEnabled = true;
   bool get webSearchEnabled => _webSearchEnabled;
   void updateWebSearchEnabled(bool enabled) {
     _webSearchEnabled = enabled;
     // Turning search back on gives a previously refused key another try.
-    if (enabled) _unavailableGoogleSearchModels.clear();
+    if (enabled) _unavailableGoogleSearchModels = {};
     notifyListeners();
   }
 
@@ -133,7 +139,7 @@ class GeminiAiService extends ChangeNotifier
     bool allowModelFallbacks = false,
     bool webSearchEnabled = true,
   }) {
-    _unavailableGoogleSearchModels.clear();
+    _unavailableGoogleSearchModels = {};
     _backend = backend;
     _apiKey = apiKey.trim();
     DebugLogBuffer.instance.protect(_apiKey);
@@ -215,7 +221,7 @@ class GeminiAiService extends ChangeNotifier
 
   void updateApiKey(String key) {
     _apiKey = key.trim();
-    _unavailableGoogleSearchModels.clear();
+    _unavailableGoogleSearchModels = {};
     DebugLogBuffer.instance.protect(_apiKey);
     notifyListeners();
   }
@@ -332,69 +338,94 @@ class GeminiAiService extends ChangeNotifier
   GeminiModelProvider _modelProvider({
     bool enableWebSearch = true,
     void Function(JsonMap)? onDiagnostic,
-  }) => GeminiModelProvider(
-    unavailableGoogleSearchModels: _unavailableGoogleSearchModels,
-    googleSearchEnabled: enableWebSearch ? supportsGeminiWebGrounding : null,
-    apiKey: _apiKey,
-    backend: _backend,
-    onDiagnostic: (event) {
-      DebugLogBuffer.instance.write('[AI] ${jsonEncode(event)}');
-      onDiagnostic?.call(event);
-    },
-    clientFactory: _modelClientFactory,
-    generationConfig: (model) => {
-      'thinkingConfig': model.startsWith('gemini-2')
-          ? {'thinkingBudget': 0}
-          : {'thinkingLevel': clampThinkingLevel(model, _thinkingLevel)},
-    },
-    fallbackModel: (model) =>
-        _allowModelFallbacks
-        ? getFallbackModel(model, backend: _backend)
-        : null,
-    onModelChanged: (model) {
-      _model = model;
-      _thinkingLevel = clampThinkingLevel(model, _thinkingLevel);
-      notifyListeners();
-    },
-    onUsage: (usage) async {
-      try {
-        await recordUsage(
-          prompt: (usage['promptTokenCount'] as num?)?.toInt() ?? 0,
-          response: (usage['candidatesTokenCount'] as num?)?.toInt() ?? 0,
-          total: (usage['totalTokenCount'] as num?)?.toInt() ?? 0,
-        );
-      } catch (_) {
-        debugPrint('Could not persist AI usage.');
-      }
-    },
-  );
+  }) {
+    final backend = _backend;
+    return GeminiModelProvider(
+      unavailableGoogleSearchModels: _unavailableGoogleSearchModels,
+      googleSearchEnabled: enableWebSearch ? supportsGeminiWebGrounding : null,
+      apiKey: _apiKey,
+      backend: backend,
+      onDiagnostic: (event) {
+        DebugLogBuffer.instance.write('[AI] ${jsonEncode(event)}');
+        onDiagnostic?.call(event);
+      },
+      clientFactory: _modelClientFactory,
+      generationConfig: (model) => {
+        'thinkingConfig': model.startsWith('gemini-2')
+            ? {'thinkingBudget': 0}
+            : {'thinkingLevel': clampThinkingLevel(model, _thinkingLevel)},
+      },
+      fallbackModel: (model) => _allowModelFallbacks
+          ? getFallbackModel(model, backend: backend)
+          : null,
+      onModelChanged: (model) {
+        if (backend != _backend) return;
+        _model = model;
+        _thinkingLevel = clampThinkingLevel(model, _thinkingLevel);
+        notifyListeners();
+      },
+      onUsage: (usage) async {
+        try {
+          await recordUsage(
+            prompt: (usage['promptTokenCount'] as num?)?.toInt() ?? 0,
+            response: (usage['candidatesTokenCount'] as num?)?.toInt() ?? 0,
+            total: (usage['totalTokenCount'] as num?)?.toInt() ?? 0,
+          );
+        } catch (_) {
+          debugPrint('Could not persist AI usage.');
+        }
+      },
+    );
+  }
 
-  // Gemini rejects signed search history sent without the search tool.
-  static bool _continuesSearch(ModelRequest request) =>
-      request.messages.any((message) {
-        final gemini = message.providerData['gemini'];
-        final parts = gemini is Map ? gemini['parts'] : null;
-        return parts is List &&
-            parts.any((part) => part is Map && part.containsKey('toolCall'));
-      });
+  // Earlier search steps would require sending the search tool again.
+  static ModelMessage _withoutSearchSteps(ModelMessage message) {
+    final gemini = message.providerData['gemini'];
+    final parts = gemini is Map ? gemini['parts'] : null;
+    if (gemini is! Map || parts is! List) return message;
+    return ModelMessage(
+      role: message.role,
+      text: message.text,
+      calls: message.calls,
+      callId: message.callId,
+      result: message.result,
+      attachments: message.attachments,
+      providerData: {
+        ...message.providerData,
+        'gemini': {
+          ...jsonObject(gemini),
+          'parts': [
+            for (final part in parts)
+              if (part is! Map ||
+                  !part.containsKey('toolCall') &&
+                      !part.containsKey('toolResponse'))
+                part,
+          ],
+        },
+      },
+    );
+  }
 
   @override
   Stream<ModelEvent> stream(
     ModelRequest request,
     CancellationToken cancellation, {
     void Function(JsonMap)? onDiagnostic,
-  }) => _modelProvider(
-    enableWebSearch: _webSearchEnabled || _continuesSearch(request),
-    onDiagnostic: onDiagnostic,
-  ).stream(
-    ModelRequest(
-      modelId: _model,
-      systemPrompt: request.systemPrompt,
-      messages: request.messages,
-      tools: request.tools,
-    ),
-    cancellation,
-  );
+  }) =>
+      _modelProvider(
+        enableWebSearch: _webSearchEnabled,
+        onDiagnostic: onDiagnostic,
+      ).stream(
+        ModelRequest(
+          modelId: _model,
+          systemPrompt: request.systemPrompt,
+          messages: _webSearchEnabled
+              ? request.messages
+              : request.messages.map(_withoutSearchSteps).toList(),
+          tools: request.tools,
+        ),
+        cancellation,
+      );
 
   @override
   Stream<String> streamCoachReply({
@@ -464,8 +495,7 @@ class GeminiAiService extends ChangeNotifier
         .map((e) => '  "${e.id}": "${e.name} [${e.primaryMuscle}]"')
         .join('\n');
 
-    const systemPrompt =
-        '''You are a certified strength and conditioning coach creating structured training programs for RepForge.
+    const systemPrompt = '''You are a certified strength and conditioning coach creating structured training programs for RepForge.
 Return ONLY raw JSON — no markdown fences, no comments, no explanation text.
 Use ONLY exercise IDs from the provided list as exerciseId values.
 

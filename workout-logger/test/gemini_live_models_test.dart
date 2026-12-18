@@ -84,7 +84,7 @@ void main() {
         expect(result.status, RunStatus.completed, reason: '${result.failure}');
         expect(tool.calls, greaterThan(0));
         expect(reply.toString(), contains('87.5'));
-      });
+      }, timeout: const Timeout(Duration(minutes: 55)));
 
       test('returns structured JSON', () async {
         final value = await service(id, 'low').generateStructuredJson<int>(

@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:ai_orchestration/ai_orchestration.dart';
 import 'package:ai_orchestration_gemini/ai_orchestration_gemini.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -192,35 +193,32 @@ void main() {
     );
   }
 
-  test(
-    'older model requests retain function calling without unsupported tool combinations',
-    () async {
-      Map<String, dynamic>? body;
-      final provider = GeminiModelProvider(
-        apiKey: 'fake-key',
-        googleSearchEnabled: supportsGeminiWebGrounding,
-        clientFactory: () => MockClient((incoming) async {
-          body = jsonDecode(incoming.body) as Map<String, dynamic>;
-          return http.Response(
-            sse([
-              {'text': 'Training summary'},
-            ]),
-            200,
-          );
-        }),
-      );
-      await provider
-          .stream(
-            request('gemini-2.5-flash', [
-              ModelMessage(role: 'user', text: 'Summary'),
-            ]),
-            CancellationToken(),
-          )
-          .toList();
-      expect(body!.containsKey('toolConfig'), isFalse);
-      expect((body!['tools'] as List).single, contains('functionDeclarations'));
-    },
-  );
+  test('older model requests retain function calling without unsupported tool combinations', () async {
+    Map<String, dynamic>? body;
+    final provider = GeminiModelProvider(
+      apiKey: 'fake-key',
+      googleSearchEnabled: supportsGeminiWebGrounding,
+      clientFactory: () => MockClient((incoming) async {
+        body = jsonDecode(incoming.body) as Map<String, dynamic>;
+        return http.Response(
+          sse([
+            {'text': 'Training summary'},
+          ]),
+          200,
+        );
+      }),
+    );
+    await provider
+        .stream(
+          request('gemini-2.5-flash', [
+            ModelMessage(role: 'user', text: 'Summary'),
+          ]),
+          CancellationToken(),
+        )
+        .toList();
+    expect(body!.containsKey('toolConfig'), isFalse);
+    expect((body!['tools'] as List).single, contains('functionDeclarations'));
+  });
 
   test(
     'signed search history never falls back to an incompatible model',
@@ -276,55 +274,56 @@ void main() {
     () async {
       final models = <String>[];
       Map<String, dynamic>? finalBody;
-      final service = GeminiAiService(
-        modelClientFactory: () => MockClient((incoming) async {
-          models.add(incoming.url.path.split('/').last.split(':').first);
-          if (models.last.startsWith('gemini-3')) {
-            return http.Response(
-              jsonEncode({
-                'error': {
-                  'details': [
-                    {
-                      '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
-                      'violations': [
+      final service =
+          GeminiAiService(
+            modelClientFactory: () => MockClient((incoming) async {
+              models.add(incoming.url.path.split('/').last.split(':').first);
+              if (models.last.startsWith('gemini-3')) {
+                return http.Response(
+                  jsonEncode({
+                    'error': {
+                      'details': [
                         {
-                          'quotaMetric':
-                              'generativelanguage.googleapis.com/generate_requests_per_model_per_day',
-                          'quotaId': 'GenerateRequestsPerDay',
-                          'quotaValue': '0',
+                          '@type':
+                              'type.googleapis.com/google.rpc.QuotaFailure',
+                          'violations': [
+                            {
+                              'quotaMetric': 'generativelanguage.googleapis.com/generate_requests_per_model_per_day',
+                              'quotaId': 'GenerateRequestsPerDay',
+                              'quotaValue': '0',
+                            },
+                          ],
                         },
                       ],
                     },
+                  }),
+                  429,
+                );
+              }
+              finalBody = jsonDecode(incoming.body) as Map<String, dynamic>;
+              return http.Response(
+                jsonEncode({
+                  'candidates': [
+                    {
+                      'content': {
+                        'role': 'model',
+                        'parts': [
+                          {'text': 'Workout reply'},
+                        ],
+                      },
+                      'finishReason': 'STOP',
+                    },
                   ],
-                },
-              }),
-              429,
-            );
-          }
-          finalBody = jsonDecode(incoming.body) as Map<String, dynamic>;
-          return http.Response(
-            jsonEncode({
-              'candidates': [
-                {
-                  'content': {
-                    'role': 'model',
-                    'parts': [
-                      {'text': 'Workout reply'},
-                    ],
-                  },
-                  'finishReason': 'STOP',
-                },
-              ],
+                }),
+                200,
+              );
             }),
-            200,
+          )..init(
+            'fake-key',
+            backend: GeminiBackend.vertexExpress,
+            model: 'gemini-3.8-flash',
+            allowModelFallbacks: true,
           );
-        }),
-      )..init(
-          'fake-key',
-          backend: GeminiBackend.vertexExpress,
-          model: 'gemini-3.8-flash',
-          allowModelFallbacks: true,
-        );
       addTearDown(service.dispose);
       final events = await service
           .stream(
@@ -375,8 +374,7 @@ void main() {
                       '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
                       'violations': [
                         {
-                          'quotaMetric':
-                              'generativelanguage.googleapis.com/grounding_requests',
+                          'quotaMetric': 'generativelanguage.googleapis.com/grounding_requests',
                           'quotaId': 'GroundingRequestsPerDay',
                           'quotaValue': '0',
                         },
@@ -465,11 +463,63 @@ void main() {
           expect(searched, [true, false, false]);
         } else {
           await expectLater(send(), throwsA(isA<GeminiFailure>()));
-          expect(searched.where((s) => !s), hasLength(1));
+          expect(searched, [true, false, false]);
         }
         expect(service.supportsWebGrounding, !searchIsTheCause);
       },
     );
+  }
+
+  for (final (name, reply, requests) in [
+    ('a busy server', http.Response('{}', 503), 3),
+    (
+      'a search quota error',
+      http.Response(
+        jsonEncode({
+          'error': {
+            'details': [
+              {
+                '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+                'violations': [
+                  {'quotaMetric': 'grounding_requests'},
+                ],
+              },
+            ],
+          },
+        }),
+        429,
+      ),
+      3,
+    ),
+  ]) {
+    test('a probe that ends in $name stops and keeps search on', () async {
+      var count = 0;
+      final unavailable = <String>{};
+      final provider = GeminiModelProvider(
+        apiKey: 'fake-key',
+        googleSearchEnabled: supportsGeminiWebGrounding,
+        unavailableGoogleSearchModels: unavailable,
+        retryDelay: (_) => Duration.zero,
+        maxRequestTime: const Duration(seconds: 5),
+        clientFactory: () => MockClient((_) async {
+          if (count++ == 0) return http.Response('{}', 429);
+          return reply;
+        }),
+      );
+      await expectLater(
+        provider
+            .stream(
+              request('gemini-helium', [
+                ModelMessage(role: 'user', text: 'Hello'),
+              ]),
+              CancellationToken(),
+            )
+            .toList(),
+        throwsA(isA<GeminiFailure>()),
+      );
+      expect(count, requests);
+      expect(unavailable, isEmpty);
+    });
   }
 
   test(

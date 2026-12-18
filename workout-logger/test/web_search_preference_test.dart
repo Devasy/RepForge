@@ -24,14 +24,14 @@ void main() {
     expect(restored.webSearchEnabled, isFalse);
   });
 
+  late Map<String, dynamic> lastBody;
   Future<bool> sendsSearch(
     GeminiAiService Function(http.Client Function() factory) create, {
     List<ModelMessage> history = const [],
   }) async {
-    late Map<String, dynamic> body;
     final ai = create(
       () => MockClient((incoming) async {
-        body = jsonDecode(incoming.body) as Map<String, dynamic>;
+        lastBody = jsonDecode(incoming.body) as Map<String, dynamic>;
         return http.Response(
           'data: ${jsonEncode({
             'candidates': [
@@ -64,7 +64,7 @@ void main() {
           CancellationToken(),
         )
         .drain<void>();
-    return jsonEncode(body['tools']).contains('googleSearch');
+    return jsonEncode(lastBody['tools']).contains('googleSearch');
   }
 
   GeminiAiService Function(http.Client Function()) withSearch(bool enabled) =>
@@ -80,7 +80,7 @@ void main() {
     expect(ai.supportsWebGrounding, isFalse);
   });
 
-  test('a reply that already searched can still be retried', () async {
+  test('turning search off also applies to chats that searched', () async {
     final searched = ModelMessage(
       role: 'assistant',
       text: 'Earlier',
@@ -90,11 +90,55 @@ void main() {
             {
               'toolCall': {'toolType': 'GOOGLE_SEARCH_WEB', 'id': 's1'},
             },
+            {
+              'toolResponse': {'toolType': 'GOOGLE_SEARCH_WEB', 'id': 's1'},
+            },
+            {'text': 'Earlier', 'thoughtSignature': 'signed'},
           ],
         },
       },
     );
-    expect(await sendsSearch(withSearch(false), history: [searched]), isTrue);
+    expect(await sendsSearch(withSearch(true), history: [searched]), isTrue);
+    expect(jsonEncode(lastBody['contents']), contains('toolCall'));
+    expect(await sendsSearch(withSearch(false), history: [searched]), isFalse);
+    expect(jsonEncode(lastBody['contents']), isNot(contains('toolCall')));
+    expect(jsonEncode(lastBody['contents']), isNot(contains('toolResponse')));
+    expect(jsonEncode(lastBody['contents']), contains('signed'));
+  });
+
+  test('a provider switch does not redirect a running request', () async {
+    final models = <String>[];
+    late GeminiAiService ai;
+    ai = GeminiAiService(
+      modelClientFactory: () => MockClient((incoming) async {
+        models.add(incoming.url.pathSegments.last.split(':').first);
+        if (models.length == 1) {
+          ai
+            ..updateBackend(GeminiBackend.vertexExpress, 'vertex-key')
+            ..updateModel('gemini-3.7-flash');
+          return http.Response('{}', 404);
+        }
+        return http.Response(
+          'data: {"candidates":[{"content":{"parts":[{"text":"ok"}]},'
+          '"finishReason":"STOP"}]}\n\n',
+          200,
+        );
+      }),
+    )..init('key', model: 'gemini-helium', allowModelFallbacks: true);
+    addTearDown(ai.dispose);
+    await ai
+        .stream(
+          ModelRequest(
+            modelId: 'gemini-helium',
+            systemPrompt: 'Test',
+            messages: [ModelMessage(role: 'user', text: 'Hello')],
+            tools: [],
+          ),
+          CancellationToken(),
+        )
+        .drain<void>();
+    expect(models, ['gemini-helium', 'gemini-4-hydrogen']);
+    expect(ai.currentModel, 'gemini-3.7-flash');
   });
 
   testWidgets('the AI settings switch turns web search off', (tester) async {

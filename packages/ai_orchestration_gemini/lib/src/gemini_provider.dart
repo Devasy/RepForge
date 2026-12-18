@@ -324,7 +324,10 @@ class GeminiModelProvider implements ModelProvider {
     final visited = <String>{model};
     final clock = Stopwatch()..start();
     var retries = 0;
-    final probed = <String>{};
+    // Models this request continues without search, pending proof it is the cause.
+    final withoutSearch = <String>{};
+    bool searches(String model) =>
+        _searchEnabled(model) && !withoutSearch.contains(model);
     while (true) {
       cancellation.check();
       if (clock.elapsed >= maxRequestTime) throw _timeoutFailure;
@@ -348,10 +351,14 @@ class GeminiModelProvider implements ModelProvider {
           model,
           cancellation,
           clock,
+          search: searches(model),
           body: body,
         )) {
           received = true;
           yield chunk;
+        }
+        if (withoutSearch.contains(model)) {
+          unavailableGoogleSearchModels.add(model);
         }
         _diagnose({
           'event': 'response_complete',
@@ -379,19 +386,14 @@ class GeminiModelProvider implements ModelProvider {
         });
         if (received || clock.elapsed >= maxRequestTime) rethrow;
         final quota = failure is _HttpFailure ? failure.quota : null;
-        // A second 429 without search means search was not the cause.
-        if (quota != null && probed.contains(model)) {
-          unavailableGoogleSearchModels.remove(model);
-        }
         // Google often omits quota details when only search is unavailable.
-        final searchSuspected =
-            quota?.kind == 'unknown' && !probed.contains(model);
+        final searchSuspected = quota?.kind == 'unknown';
         if (body == null &&
             (quota?.searchOnly == true || searchSuspected) &&
-            _searchEnabled(model) &&
+            searches(model) &&
             !_hasServerTools(contents)) {
-          if (searchSuspected) probed.add(model);
-          unavailableGoogleSearchModels.add(model);
+          withoutSearch.add(model);
+          if (!searchSuspected) unavailableGoogleSearchModels.add(model);
           _diagnose({
             'event': 'search_unavailable',
             'model': model,
@@ -422,7 +424,7 @@ class GeminiModelProvider implements ModelProvider {
               fallback != null &&
               (body != null ||
                   !_hasServerTools(contents) ||
-                  _searchEnabled(fallback));
+                  searches(fallback));
           if (compatible && visited.length < 8 && visited.add(fallback)) {
             _diagnose({
               'event': 'fallback',
@@ -465,6 +467,7 @@ class GeminiModelProvider implements ModelProvider {
     String model,
     CancellationToken cancellation,
     Stopwatch clock, {
+    required bool search,
     JsonMap? body,
   }) async* {
     if (!RegExp(r'^[a-zA-Z0-9._-]+$').hasMatch(model)) {
@@ -544,16 +547,15 @@ class GeminiModelProvider implements ModelProvider {
                       'systemInstruction': {
                         'parts': [
                           {'text': request.systemPrompt},
-                          if (!_searchEnabled(model))
+                          if (!search)
                             {
                               'text': 'Web search is unavailable for this request. Use app tools and clearly labeled general knowledge. Do not claim to have searched or verified current sources.',
                             },
                         ],
                       },
-                      if (request.tools.isNotEmpty || _searchEnabled(model))
+                      if (request.tools.isNotEmpty || search)
                         'tools': [
-                          if (_searchEnabled(model))
-                            {'googleSearch': <String, Object?>{}},
+                          if (search) {'googleSearch': <String, Object?>{}},
                           if (request.tools.isNotEmpty)
                             {
                               'functionDeclarations': [
@@ -568,7 +570,7 @@ class GeminiModelProvider implements ModelProvider {
                               ],
                             },
                         ],
-                      if (_searchEnabled(model))
+                      if (search)
                         'toolConfig': {
                           'includeServerSideToolInvocations': true,
                           'functionCallingConfig': {'mode': 'VALIDATED'},
