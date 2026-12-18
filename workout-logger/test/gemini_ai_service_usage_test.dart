@@ -69,8 +69,12 @@ void main() {
       expect(service.supportsWebGrounding, isTrue);
     });
 
-    test('offers Gemini 3.7 Flash', () {
-      expect(kGeminiModels, contains(('gemini-3.7-flash', 'Gemini 3.7 Flash')));
+    test('offers the free Gemini 4 models', () {
+      expect(kGeminiModels, contains(('gemini-helium', 'Gemini Helium')));
+      expect(
+        kGeminiModels,
+        contains(('gemini-4-hydrogen', 'Gemini 4 Hydrogen')),
+      );
     });
 
     test('offers both supported native-search models', () {

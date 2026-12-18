@@ -31,7 +31,7 @@ void main() {
   group('supportedThinkingLevels', () {
     test('3.8 Flash clamps minimal and has a quota fallback', () {
       expect(clampThinkingLevel('gemini-3.8-flash', 'minimal'), 'low');
-      expect(getFallbackModel('gemini-3.8-flash'), 'gemini-3.7-flash');
+      expect(getFallbackModel('gemini-3.8-flash'), 'gemini-3.6-flash');
     });
     test('gemini-3.7-flash does not support minimal', () {
       expect(supportedThinkingLevels('gemini-3.7-flash'), [
@@ -42,10 +42,11 @@ void main() {
     });
 
     test('other gemini-3.x models support all four levels', () {
-      expect(supportedThinkingLevels('gemini-3.6-flash'), kThinkingLevels);
-      expect(supportedThinkingLevels('gemini-3.5-flash'), kThinkingLevels);
-      expect(supportedThinkingLevels('gemini-3.5-flash-lite'), kThinkingLevels);
-      expect(supportedThinkingLevels('gemini-3.1-flash-lite'), kThinkingLevels);
+      const levels = ['minimal', 'low', 'medium', 'high'];
+      expect(supportedThinkingLevels('gemini-3.6-flash'), levels);
+      expect(supportedThinkingLevels('gemini-3.5-flash'), levels);
+      expect(supportedThinkingLevels('gemini-3.5-flash-lite'), levels);
+      expect(supportedThinkingLevels('gemini-3.1-flash-lite'), levels);
     });
 
     test('gemini-2.x models support no thinking levels', () {
@@ -108,8 +109,14 @@ void main() {
   });
 
   group('getFallbackModel', () {
-    test('gemini-3.7-flash falls back to gemini-3.6-flash', () {
-      expect(getFallbackModel('gemini-3.7-flash'), 'gemini-3.6-flash');
+    test('Vertex keeps falling back from 3.7 to 3.6', () {
+      expect(
+        getFallbackModel(
+          'gemini-3.7-flash',
+          backend: GeminiBackend.vertexExpress,
+        ),
+        'gemini-3.6-flash',
+      );
     });
   });
 }

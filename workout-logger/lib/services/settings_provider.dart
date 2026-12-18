@@ -13,7 +13,8 @@ import 'ai/gemini_ai_service.dart'
         kMaxMaxToolRounds,
         kDefaultThinkingLevel,
         kDefaultGeminiModel,
-        clampThinkingLevel;
+        clampThinkingLevel,
+        currentGeminiModel;
 import 'interfaces/storage_service_interface.dart';
 
 enum WeightUnit { kg, lbs }
@@ -43,6 +44,8 @@ class SettingsProvider extends ChangeNotifier {
   int _geminiMaxToolRounds = kDefaultMaxToolRounds;
   bool _allowModelFallbacks = false;
   bool get allowModelFallbacks => _allowModelFallbacks;
+  bool _webSearchEnabled = true;
+  bool get webSearchEnabled => _webSearchEnabled;
   String _geminiThinkingLevel = kDefaultThinkingLevel;
   String _weeklyInsights = '';
   DateTime? _weeklyInsightsDate;
@@ -134,12 +137,12 @@ class SettingsProvider extends ChangeNotifier {
     // Retain stable Flash IDs discovered by newer builds. The picker includes
     // the saved selection even when discovery is temporarily unavailable.
     final storedModel = await _storage.getSetting(_modelSettingKey);
-    _geminiModel = _isKnownGeminiModel(storedModel)
-        ? storedModel!
-        : _defaultModelFor(_geminiBackend);
+    _geminiModel = _resolveModel(storedModel, _geminiBackend);
     final maxRounds = await _storage.getSetting('geminiMaxToolRounds');
     _allowModelFallbacks =
         await _storage.getSetting('allowModelFallbacks') == 'true';
+    _webSearchEnabled =
+        await _storage.getSetting('aiWebSearchEnabled') != 'false';
     // Clamp on read as well as on write: a stored value from an older build or
     // a hand-edited settings row would otherwise bypass the bounds that
     // setGeminiMaxToolRounds enforces.
@@ -164,6 +167,12 @@ class SettingsProvider extends ChangeNotifier {
   /// Whether [model] is one the model picker actually offers.
   static bool _isKnownGeminiModel(String? model) =>
       model != null && GeminiChatModelName.parse(model)?.id == model;
+
+  /// The saved model, its replacement if retired, or the backend's default.
+  static String _resolveModel(String? saved, GeminiBackend backend) =>
+      _isKnownGeminiModel(saved)
+      ? currentGeminiModel(saved!, backend)
+      : _defaultModelFor(backend);
 
   /// A valid bodyweight must be finite (not NaN/Infinity) and strictly positive.
   static bool _isValidBodyWeight(double? weight) =>
@@ -308,6 +317,12 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setWebSearchEnabled(bool enabled) async {
+    await _storage.saveSetting('aiWebSearchEnabled', enabled.toString());
+    _webSearchEnabled = enabled;
+    notifyListeners();
+  }
+
   Future<void> setAllowModelFallbacks(bool enabled) async {
     await _storage.saveSetting('allowModelFallbacks', enabled.toString());
     _allowModelFallbacks = enabled;
@@ -339,9 +354,7 @@ class SettingsProvider extends ChangeNotifier {
         : '';
     final savedModel = await _storage.getSetting(_modelKeyFor(backend));
     await _storage.saveSetting('geminiBackend', backend.name);
-    _geminiModel = _isKnownGeminiModel(savedModel)
-        ? savedModel!
-        : _defaultModelFor(backend);
+    _geminiModel = _resolveModel(savedModel, backend);
     _geminiThinkingLevel = clampThinkingLevel(
       _geminiModel,
       _geminiThinkingLevel,

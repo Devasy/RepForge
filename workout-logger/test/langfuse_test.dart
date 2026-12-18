@@ -315,7 +315,7 @@ void main() {
               if (attempts++ == 0) return http.Response('{}', 404);
               return http.Response(
                 'data: ${jsonEncode({
-                  'modelVersion': 'gemini-3.7-flash-001',
+                  'modelVersion': 'gemini-3.6-flash-001',
                   'candidates': [
                     {
                       'index': 0,
@@ -361,10 +361,10 @@ void main() {
       expect(result.whereType<ModelText>().single.text, 'ok');
       await service.flush();
       final attrs = attributes(span(exports.single));
-      expect(attrs['langfuse.observation.model.name'], 'gemini-3.7-flash');
+      expect(attrs['langfuse.observation.model.name'], 'gemini-3.6-flash');
       final metadata =
           jsonDecode(attrs['langfuse.observation.metadata']!) as Map;
-      expect(metadata['resolvedModel'], 'gemini-3.7-flash');
+      expect(metadata['resolvedModel'], 'gemini-3.6-flash');
       expect(
         (metadata['transport'] as List).any(
           (e) => (e as Map)['event'] == 'fallback',

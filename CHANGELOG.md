@@ -4,6 +4,21 @@ User-facing changes. Follow [the changelog format](docs/changelog-format.md).
 
 ## [Unreleased]
 
+## [2.2.7]
+
+### Features added
+
+- Choose Gemini Helium or Gemini 4 Hydrogen for AI features with a free Google AI Studio key. Both offer a new Extra high thinking level.
+- Turn Coach web search on or off in AI settings. Google does not include web search with free AI Studio keys.
+
+### Changes
+
+- Show only AI Studio models that Google offers on its free tier. If you had picked Gemini 3.7 Flash, 3.5 Flash or 2.5 Flash, the app now uses the replacement Google recommends.
+
+### Fixes
+
+- Fix AI Coach stopping with a usage limit message on free Google AI Studio keys when only Google web search is unavailable. Coach now continues with your workout data.
+
 ## [2.2.6]
 
 ### Features added

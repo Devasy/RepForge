@@ -839,7 +839,7 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
   bool _obscure = true;
   bool _saving = false;
   bool _discoveringModels = false;
-  List<(String, String)> _models = kGeminiModels;
+  late List<(String, String)> _models;
 
   // Live value shown while dragging the slider; null when not dragging (in
   // which case the persisted settings value is shown instead).
@@ -849,6 +849,7 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
   @override
   void initState() {
     super.initState();
+    _models = geminiModelsFor(context.read<SettingsProvider>().geminiBackend);
     _ctrl = TextEditingController(
       text: context.read<SettingsProvider>().activeAiApiKey,
     );
@@ -869,7 +870,7 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
   Future<void> _refreshModels() async {
     if (context.read<SettingsProvider>().geminiBackend ==
         GeminiBackend.vertexExpress) {
-      setState(() => _models = kGeminiModels);
+      setState(() => _models = kVertexGeminiModels);
       return;
     }
     setState(() => _discoveringModels = true);
@@ -944,7 +945,7 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
       gemini.updateThinkingLevel(settings.geminiThinkingLevel);
       if (!mounted) return;
       _ctrl.text = settings.activeAiApiKey;
-      setState(() => _models = kGeminiModels);
+      setState(() => _models = geminiModelsFor(backend));
     } catch (_) {
       _reportSaveFailed('the provider');
     } finally {
@@ -962,6 +963,20 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
       if (!enabled) gemini.updateModel(settings.geminiModel);
     } catch (_) {
       _reportSaveFailed('the fallback preference');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _toggleWebSearch(bool enabled) async {
+    final settings = context.read<SettingsProvider>();
+    final gemini = context.read<GeminiAiService>();
+    setState(() => _saving = true);
+    try {
+      await settings.setWebSearchEnabled(enabled);
+      gemini.updateWebSearchEnabled(enabled);
+    } catch (_) {
+      _reportSaveFailed('the web search preference');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -1203,7 +1218,18 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
               ),
             ),
           ),
-          _FallbackSwitch(
+          _AiPreferenceSwitch(
+            title: 'Web search in Coach',
+            subtitle:
+                'Lets Coach look things up with Google. Free AI Studio keys do not include this, so turn it off if you use one.',
+            enabled: settings.webSearchEnabled,
+            saving: _saving,
+            onChanged: _toggleWebSearch,
+          ),
+          _AiPreferenceSwitch(
+            title: 'Allow automatic model fallback',
+            subtitle:
+                'If off, retries use the same model and failures are reported instead of switching models.',
             enabled: settings.allowModelFallbacks,
             saving: _saving,
             onChanged: _toggleFallback,
@@ -1238,8 +1264,7 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
                         .clamp(0.0, (levels.length - 1).toDouble());
                 final liveLevel =
                     levels[liveIndex.round().clamp(0, levels.length - 1)];
-                final liveLevelLabel =
-                    liveLevel[0].toUpperCase() + liveLevel.substring(1);
+                final liveLevelLabel = thinkingLevelLabel(liveLevel);
                 return Row(
                   children: [
                     Expanded(
@@ -1555,12 +1580,16 @@ class _BackendPicker extends StatelessWidget {
   );
 }
 
-class _FallbackSwitch extends StatelessWidget {
-  const _FallbackSwitch({
+class _AiPreferenceSwitch extends StatelessWidget {
+  const _AiPreferenceSwitch({
+    required this.title,
+    required this.subtitle,
     required this.enabled,
     required this.saving,
     required this.onChanged,
   });
+  final String title;
+  final String subtitle;
   final bool enabled;
   final bool saving;
   final ValueChanged<bool> onChanged;
@@ -1568,10 +1597,8 @@ class _FallbackSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SwitchListTile.adaptive(
     contentPadding: EdgeInsets.zero,
-    title: const Text('Allow automatic model fallback'),
-    subtitle: const Text(
-      'If off, retries use the same model and failures are reported instead of switching models.',
-    ),
+    title: Text(title),
+    subtitle: Text(subtitle),
     value: enabled,
     onChanged: saving ? null : onChanged,
   );

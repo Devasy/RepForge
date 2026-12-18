@@ -39,21 +39,21 @@ void main() {
     expect(find.text('Gemini 3.6 Flash'), findsOneWidget);
   });
 
-  testWidgets('selecting gemini-3.7-flash from the dropdown clamps the thinking-level slider off minimal', (tester) async {
+  testWidgets('selecting gemini-3.8-flash from the dropdown clamps the thinking-level slider off minimal', (tester) async {
     await settings.setGeminiThinkingLevel('minimal');
     await tester.pumpWidget(_wrap(settings, gemini));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Gemini 3.7 Flash').last);
+    await tester.tap(find.text('Gemini 3.8 Flash').last);
     await tester.pumpAndSettle();
 
     expect(settings.geminiThinkingLevel, 'low');
   });
 
-  testWidgets('thinking-level slider is hidden for gemini-2.5-flash', (tester) async {
-    await settings.setGeminiModel('gemini-2.5-flash');
+  testWidgets('thinking-level slider is hidden for gemini-2.5-flash-lite', (tester) async {
+    await settings.setGeminiModel('gemini-2.5-flash-lite');
     await tester.pumpWidget(_wrap(settings, gemini));
     await tester.pumpAndSettle();
 
