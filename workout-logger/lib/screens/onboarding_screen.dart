@@ -14,6 +14,8 @@ import 'widgets/rf_widgets.dart';
 import 'widgets/gender_picker.dart';
 import '../data/body_figure.dart';
 import 'widgets/release_widgets.dart';
+import 'widgets/rf_shell.dart';
+import 'widgets/rf_dialogs.dart';
 
 // ── Welcome page (first install) ──────────────────────────────────────────────
 
@@ -52,8 +54,10 @@ class _WelcomePageState extends State<WelcomePage> {
       if (mounted) widget.onComplete();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save your profile. Try again.')));
+        context.showRFSnackBar(
+          'Could not save your profile. Try again.',
+          type: RFSnackBarType.error,
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -70,130 +74,125 @@ class _WelcomePageState extends State<WelcomePage> {
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: SingleChildScrollView(child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 36),
-                  // Logo mark
-                  Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                      gradient: LinearGradient(
-                        colors: [
-                          AppColors.primary,
-                          AppColors.secondary.withValues(alpha: 0.8),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.5),
-                          blurRadius: 32,
-                          spreadRadius: 4,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 36),
+                    // Logo mark
+                    Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
+                        gradient: LinearGradient(
+                          colors: [
+                            AppColors.primary,
+                            AppColors.secondary.withValues(alpha: 0.8),
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
                         ),
-                      ],
+                      ),
+                      child: const Icon(
+                        Icons.fitness_center_rounded,
+                        color: Colors.white,
+                        size: 36,
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.fitness_center_rounded,
-                      color: Colors.white,
-                      size: 36,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  Text(
-                    'Welcome to\nRepForge',
-                    style: TextStyle(
-                      fontFamily: 'Geist',
-                      fontSize: 36,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                      height: 1.1,
-                      letterSpacing: -1,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Track every rep. Beat every record.\nForge your best self.',
-                    style: TextStyle(
-                      fontFamily: 'Geist',
-                      fontSize: 15,
-                      color: AppColors.textMuted,
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 36),
-                  Text(
-                    'WHAT SHOULD WE CALL YOU?',
-                    style: TextStyle(
-                      fontFamily: 'Geist',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textFaint,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  TextField(
-                    controller: _controller,
-                    autofocus: true,
-                    textCapitalization: TextCapitalization.words,
-                    style: TextStyle(
-                      fontFamily: 'Geist',
-                      color: AppColors.textPrimary,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: 'Your name',
-                      hintStyle: TextStyle(
+                    const SizedBox(height: AppSpacing.xl),
+                    Text(
+                      'Welcome to\nRepForge',
+                      style: TextStyle(
                         fontFamily: 'Geist',
-                        color: AppColors.textFaint,
+                        fontSize: 36,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                        height: 1.1,
+                        letterSpacing: -1,
                       ),
-                      filled: true,
-                      fillColor: AppColors.glass2,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        borderSide: BorderSide(color: AppColors.glassBorder),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Track every rep. Beat every record.\nForge your best self.',
+                      style: TextStyle(
+                        fontFamily: 'Geist',
+                        fontSize: 15,
+                        color: AppColors.textMuted,
+                        height: 1.5,
                       ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        borderSide: BorderSide(color: AppColors.glassBorder),
+                    ),
+                    const SizedBox(height: 36),
+                    const RFLabel('What should we call you?'),
+                    const SizedBox(height: AppSpacing.sm),
+                    TextField(
+                      controller: _controller,
+                      autofocus: true,
+                      textCapitalization: TextCapitalization.words,
+                      style: TextStyle(
+                        fontFamily: 'Geist',
+                        color: AppColors.textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
                       ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        borderSide: BorderSide(
-                          color: AppColors.primary,
-                          width: 1.5,
+                      decoration: InputDecoration(
+                        hintText: 'Your name',
+                        hintStyle: TextStyle(
+                          fontFamily: 'Geist',
+                          color: AppColors.textFaint,
+                        ),
+                        filled: true,
+                        fillColor: AppColors.glass2,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          borderSide: BorderSide(color: AppColors.glassBorder),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          borderSide: BorderSide(color: AppColors.glassBorder),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          borderSide: BorderSide(
+                            color: AppColors.primary,
+                            width: 1.5,
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
                         ),
                       ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
+                      onSubmitted: (_) => _submit(),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    GenderPicker(
+                      value: _gender,
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() => _gender = value),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Chooses muscle diagrams throughout the app. Change your gender in Profile.',
+                      style: TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 12,
                       ),
                     ),
-                    onSubmitted: (_) => _submit(),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  GenderPicker(value: _gender, onChanged: _saving ? null :
-                    (value) => setState(() => _gender = value)),
-                  const SizedBox(height: 8),
-                  const Text('Chooses muscle diagrams throughout the app. Change your gender in Profile.',
-                    style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                  const SizedBox(height: AppSpacing.md),
-                  SizedBox(
-                    width: double.infinity,
-                    child: GlowButton(
-                      label: _saving ? 'Setting up…' : "Let's Go!",
-                      icon: Icons.arrow_forward_rounded,
-                      onPressed: _saving ? null : _submit,
+                    const SizedBox(height: AppSpacing.md),
+                    SizedBox(
+                      width: double.infinity,
+                      child: GlowButton(
+                        label: _saving ? 'Setting up…' : "Let's Go!",
+                        icon: Icons.arrow_forward_rounded,
+                        onPressed: _saving ? null : _submit,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
-              )),
+                    const SizedBox(height: 24),
+                  ],
+                ),
+              ),
             ),
           ),
         ],
@@ -222,8 +221,10 @@ class _GenderSetupPageState extends State<GenderSetupPage> {
       if (mounted) widget.onComplete();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Could not save your gender. Please try again.')));
+        context.showRFSnackBar(
+          'Could not save your gender. Please try again.',
+          type: RFSnackBarType.error,
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -233,24 +234,45 @@ class _GenderSetupPageState extends State<GenderSetupPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppColors.background,
-    body: SafeArea(child: Center(child: SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Choose your gender', style: TextStyle(
-          color: AppColors.textPrimary, fontSize: 28, fontWeight: FontWeight.w700)),
-        const SizedBox(height: AppSpacing.md),
-        const Text('This selects the muscle diagrams used throughout RepForge. You can change your gender later in Profile.',
-          style: TextStyle(color: AppColors.textMuted, fontSize: 14)),
-        const SizedBox(height: AppSpacing.xl),
-        for (final entry in const {
-          UserGender.male: 'Male', UserGender.female: 'Female',
-          UserGender.preferNotToSay: 'Prefer not to say',
-        }.entries) Padding(padding: const EdgeInsets.only(bottom: AppSpacing.md),
-          child: OutlinedButton(onPressed: _saving ? null : () => _select(entry.key),
-            child: Text(entry.value))),
-        if (_saving) const Center(child: CircularProgressIndicator()),
-      ]),
-    ))),
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Choose your gender',
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              const Text(
+                'This selects the muscle diagrams used throughout RepForge. You can change your gender later in Profile.',
+                style: TextStyle(color: AppColors.textMuted, fontSize: 14),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              for (final entry in const {
+                UserGender.male: 'Male',
+                UserGender.female: 'Female',
+                UserGender.preferNotToSay: 'Prefer not to say',
+              }.entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                  child: OutlinedButton(
+                    onPressed: _saving ? null : () => _select(entry.key),
+                    child: Text(entry.value),
+                  ),
+                ),
+              if (_saving) const Center(child: CircularProgressIndicator()),
+            ],
+          ),
+        ),
+      ),
+    ),
   );
 }
 
@@ -321,7 +343,7 @@ class _VersionUpdateSheet extends StatelessWidget {
                   ),
                   child: const Icon(
                     Icons.new_releases_rounded,
-                    color: AppColors.primary,
+                    color: AppColors.primarySoft,
                     size: 22,
                   ),
                 ),

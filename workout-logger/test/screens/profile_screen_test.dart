@@ -74,7 +74,7 @@ void main() {
     );
 
     robot.expectVisible('Preferences');
-    robot.expectVisible('Data Management');
+    robot.expectVisible('Data management');
 
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -800));
     await tester.pumpAndSettle();

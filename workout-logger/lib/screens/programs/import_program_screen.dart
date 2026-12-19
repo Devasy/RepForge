@@ -21,6 +21,8 @@ import 'package:provider/provider.dart';
 
 import '../../services/workout_provider.dart';
 import '../../theme/app_theme.dart';
+import '../widgets/rf_shell.dart';
+import '../widgets/rf_dialogs.dart';
 
 class ImportProgramScreen extends StatefulWidget {
   const ImportProgramScreen({super.key});
@@ -50,19 +52,19 @@ class _ImportProgramScreenState extends State<ImportProgramScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundColor,
-      appBar: AppBar(
-        title: const Text('Import Program'),
+      appBar: RFAppBar(
+        title: 'Import program',
         actions: [
-          IconButton(
-            icon: const Icon(Icons.folder_open),
+          RFIconButton(
+            icon: Icons.folder_open_rounded,
             tooltip: 'Pick JSON file',
-            onPressed: _pickFile,
+            onTap: _pickFile,
           ),
           if (_ctrl.text.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.clear),
+            RFIconButton(
+              icon: Icons.close_rounded,
               tooltip: 'Clear',
-              onPressed: _clearField,
+              onTap: _clearField,
             ),
         ],
       ),
@@ -88,8 +90,8 @@ class _ImportProgramScreenState extends State<ImportProgramScreen> {
       ),
       color: AppTheme.surfaceColor,
       child: Text(
-        'Tap  to pick a .json file, or paste JSON below. '
-        'Required: name · totalWeeks · phases · weeks.',
+        'Pick a .json file with the folder button, or paste JSON below. '
+        'It needs a name, totalWeeks, phases and weeks.',
         style: Theme.of(context).textTheme.bodySmall
             ?.copyWith(color: AppTheme.textSecondary),
       ),
@@ -252,11 +254,6 @@ class _ImportProgramScreenState extends State<ImportProgramScreen> {
             Expanded(
               child: ElevatedButton(
                 onPressed: canImport ? _import : null,
-                style: canImport
-                    ? null
-                    : ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.surfaceColor,
-                      ),
                 child: const Text('Import'),
               ),
             ),
@@ -288,11 +285,9 @@ class _ImportProgramScreenState extends State<ImportProgramScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not read file: ${e.toString()}'),
-          backgroundColor: AppTheme.error,
-        ),
+      context.showRFSnackBar(
+        'Could not read file: ${e.toString()}',
+        type: RFSnackBarType.error,
       );
     }
   }
@@ -384,11 +379,9 @@ class _ImportProgramScreenState extends State<ImportProgramScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Import failed: ${_shortError(e)}'),
-          backgroundColor: AppTheme.error,
-        ),
+      context.showRFSnackBar(
+        'Import failed: ${_shortError(e)}',
+        type: RFSnackBarType.error,
       );
     }
   }

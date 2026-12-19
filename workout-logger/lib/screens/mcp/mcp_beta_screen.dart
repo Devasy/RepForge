@@ -9,6 +9,10 @@ import '../../theme/app_theme.dart';
 import '../widgets/agent_change_details.dart';
 import '../widgets/agent_change_queue.dart';
 import 'mcp_activity_chat.dart';
+import '../widgets/rf_shell.dart';
+import '../widgets/rf_group.dart';
+import '../widgets/rf_widgets.dart';
+import '../widgets/rf_dialogs.dart';
 
 class McpBetaScreen extends StatefulWidget {
   const McpBetaScreen({super.key});
@@ -149,15 +153,14 @@ class _McpBetaScreenState extends State<McpBetaScreen> {
     }
   }
 
-  void _showMessage(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void _showMessage(String text) => context.showRFSnackBar(text);
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<McpBetaController>();
     final approvals = controller.pendingApprovals;
     return Scaffold(
-      appBar: AppBar(title: const Text('Desktop AI access (beta)')),
+      appBar: const RFAppBar(title: 'Desktop AI access (beta)'),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
@@ -210,7 +213,7 @@ class _McpPairingSection extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text('Live pairing', style: Theme.of(context).textTheme.titleLarge),
+      const RFSectionHeader('Live pairing', bottomPad: false),
       const SizedBox(height: AppSpacing.sm),
       const Text(
         'Use RepForge in Codex, Claude Code, or Antigravity through '
@@ -272,17 +275,20 @@ class _McpApprovalsSection extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SizedBox(height: AppSpacing.lg),
-      Text('Changes to review', style: Theme.of(context).textTheme.titleLarge),
-      for (final approval in approvals)
-        ListTile(
-          leading: const Icon(Icons.fact_check_outlined),
-          contentPadding: EdgeInsets.zero,
-          title: Text(agentChangeTitle(approval.tool)),
-          trailing: TextButton(
-            onPressed: () => onReview(approval),
-            child: const Text('Review change'),
-          ),
-        ),
+      const RFSectionHeader('Changes to review'),
+      RFGroup(
+        children: [
+          for (final approval in approvals)
+            RFListRow(
+              icon: Icons.fact_check_outlined,
+              title: agentChangeTitle(approval.tool),
+              trailing: TextButton(
+                onPressed: () => onReview(approval),
+                child: const Text('Review change'),
+              ),
+            ),
+        ],
+      ),
     ],
   );
 }
@@ -297,10 +303,7 @@ class _McpActivitySection extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SizedBox(height: AppSpacing.lg),
-      Text(
-        'Saved activity chats',
-        style: Theme.of(context).textTheme.titleLarge,
-      ),
+      const RFSectionHeader('Saved activity chats'),
       ListenableBuilder(
         listenable: activity,
         builder: (context, _) {
@@ -311,15 +314,13 @@ class _McpActivitySection extends StatelessWidget {
               child: Text('No saved MCP chats.'),
             );
           }
-          return Column(
+          return RFGroup(
             children: [
               for (final chat in chats)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.chat_bubble_outline),
-                  title: Text(chat.title),
-                  subtitle: Text(_formatTimestamp(context, chat.createdAt)),
-                  trailing: const Icon(Icons.chevron_right),
+                RFListRow(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  title: chat.title,
+                  subtitle: _formatTimestamp(context, chat.createdAt),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) =>

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import '../../theme/app_theme.dart';
 
 /// Two-column wheel picker for weight + reps input.
@@ -34,7 +35,7 @@ class WheelPickerField extends StatelessWidget {
         Expanded(
           flex: 14,
           child: _SingleWheel<double>(
-            label: 'WEIGHT',
+            label: 'Weight',
             unit: 'kg',
             color: AppColors.primary,
             value: weight,
@@ -52,7 +53,7 @@ class WheelPickerField extends StatelessWidget {
         Expanded(
           flex: 10,
           child: _SingleWheel<int>(
-            label: 'REPS',
+            label: 'Reps',
             unit: '',
             color: AppColors.secondary,
             value: reps,
@@ -68,8 +69,7 @@ class WheelPickerField extends StatelessWidget {
     );
   }
 
-  static List<double> _buildDoubleRange(
-      double min, double max, double step) {
+  static List<double> _buildDoubleRange(double min, double max, double step) {
     final result = <double>[];
     double v = min;
     while (v <= max + 0.001) {
@@ -158,17 +158,18 @@ class _SingleWheelState<T> extends State<_SingleWheel<T>> {
             children: [
               Text(
                 widget.label,
-                style: TextStyle(fontFamily: 'Geist', 
+                style: TextStyle(
+                  fontFamily: 'Geist',
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textMuted,
-                  letterSpacing: 0.5,
                 ),
               ),
               if (widget.unit.isNotEmpty)
                 Text(
                   widget.unit,
-                  style: TextStyle(fontFamily: 'Geist', 
+                  style: TextStyle(
+                    fontFamily: 'Geist',
                     fontSize: 10,
                     color: AppColors.textFaint,
                   ),
@@ -191,9 +192,13 @@ class _SingleWheelState<T> extends State<_SingleWheel<T>> {
                       color: const Color(0x06FFFFFF),
                       border: Border(
                         top: BorderSide(
-                            color: AppColors.glassBorderStrong, width: 1),
+                          color: AppColors.glassBorderStrong,
+                          width: 1,
+                        ),
                         bottom: BorderSide(
-                            color: AppColors.glassBorderStrong, width: 1),
+                          color: AppColors.glassBorderStrong,
+                          width: 1,
+                        ),
                       ),
                     ),
                   ),
@@ -216,14 +221,14 @@ class _SingleWheelState<T> extends State<_SingleWheel<T>> {
                       return Center(
                         child: Text(
                           widget.formatter(widget.values[i]),
-                          style: TextStyle(fontFamily: 'GeistMono', 
+                          style: TextStyle(
+                            fontFamily: 'GeistMono',
                             fontSize: isCurrent ? 28 : 16,
                             fontWeight: FontWeight.w600,
                             color: isCurrent
                                 ? widget.color
                                 : AppColors.textPrimary,
-                            letterSpacing:
-                                -0.02 * (isCurrent ? 28 : 16),
+                            letterSpacing: -0.02 * (isCurrent ? 28 : 16),
                           ),
                         ),
                       );

@@ -190,7 +190,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Assert - Should navigate to AddCustomExerciseScreen
-      expect(find.text('New Exercise'), findsOneWidget);
+      expect(find.text('New exercise'), findsOneWidget);
     });
   });
 
@@ -250,7 +250,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Assert - Should show confirmation dialog
-      expect(find.text('Delete Exercise?'), findsOneWidget);
+      expect(find.text('Delete exercise?'), findsOneWidget);
       expect(find.text('Cancel'), findsOneWidget);
       expect(find.text('Delete'), findsWidgets);
     });
@@ -275,7 +275,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tap Delete in dialog
-      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
       await tester.pumpAndSettle();
 
       // Assert - Exercise should be removed

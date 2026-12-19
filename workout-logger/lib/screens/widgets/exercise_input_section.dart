@@ -2,11 +2,13 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import '../../models/models.dart';
 import '../../services/settings_provider.dart';
 import '../../theme/app_theme.dart';
 import 'rf_shell.dart';
 import 'time_exercise_card.dart';
+import 'rf_inputs.dart';
 
 // ── ExerciseInputSection ──────────────────────────────────────────────────────
 // Suggestion card, weight/reps inputs, dropset, session history, program meta.
@@ -124,24 +126,21 @@ class ExerciseInputSection extends StatelessWidget {
 
         if (bodyweight) ...[
           if (isAssistedBodyweightExercise(exerciseId))
-            SizedBox(
-              height: 48 + (MediaQuery.textScalerOf(context).scale(24) - 24).clamp(0.0, double.infinity),
-              child: SegmentedButton<WorkoutLoadMode>(
-              segments: const [
-                ButtonSegment(
-                  value: WorkoutLoadMode.assisted,
-                  label: Text('Assisted'),
-                ),
-                ButtonSegment(
-                  value: WorkoutLoadMode.weighted,
-                  label: Text('Weighted'),
-                ),
-              ],
-              selected: {mode},
-              onSelectionChanged: onLoadModeChanged == null
+            RFToggle(
+              width: contentWidth,
+              options: const ['Assisted', 'Weighted'],
+              selectedIndex: switch (mode) {
+                WorkoutLoadMode.assisted => 0,
+                WorkoutLoadMode.weighted => 1,
+                _ => -1,
+              },
+              onChanged: onLoadModeChanged == null
                   ? null
-                  : (selection) => onLoadModeChanged!(selection.single),
-              ),
+                  : (i) => onLoadModeChanged!(
+                      i == 0
+                          ? WorkoutLoadMode.assisted
+                          : WorkoutLoadMode.weighted,
+                    ),
             ),
           const SizedBox(height: 8),
           Text(
@@ -207,7 +206,7 @@ class ExerciseInputSection extends StatelessWidget {
                     const Icon(
                       Icons.fitness_center_rounded,
                       size: 14,
-                      color: AppColors.primary,
+                      color: AppColors.primarySoft,
                     ),
                     const SizedBox(width: 6),
                     // Long enough to wrap on a narrow phone, more so at a large text scale.
@@ -370,7 +369,7 @@ class _RecommendationCard extends StatelessWidget {
             ),
             child: const Icon(
               Icons.auto_awesome_rounded,
-              color: AppColors.primary,
+              color: AppColors.primarySoft,
               size: 18,
             ),
           ),
@@ -390,7 +389,6 @@ class _RecommendationCard extends StatelessWidget {
                           color: AppColors.textSoft,
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          letterSpacing: 0.5,
                         ),
                       ),
                     ),
@@ -435,10 +433,6 @@ class _RecommendationCard extends StatelessWidget {
               onApply();
               HapticFeedback.lightImpact();
             },
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.primary,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            ),
             child: const Text(
               'Apply',
               style: TextStyle(fontWeight: FontWeight.w700),
@@ -683,6 +677,9 @@ class _NumberInputCardState extends State<_NumberInputCard> {
                         : [FilteringTextInputFormatter.digitsOnly],
                     decoration: const InputDecoration(
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
                       contentPadding: EdgeInsets.zero,
                       isDense: true,
                     ),
@@ -736,12 +733,11 @@ class _StepBtn extends StatelessWidget {
       child: Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+        decoration: const BoxDecoration(
+          color: AppColors.primaryContainer,
+          shape: BoxShape.circle,
         ),
-        child: Icon(icon, size: 18, color: AppColors.primary),
+        child: Icon(icon, size: 18, color: AppColors.primarySoft),
       ),
     );
   }
@@ -814,7 +810,6 @@ class _DropsetSection extends StatelessWidget {
               Switch(
                 value: isDropset,
                 onChanged: onToggled,
-                activeThumbColor: AppColors.warning,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ],
@@ -1059,7 +1054,7 @@ class _PreviousSetsSection extends StatelessWidget {
                 child: Text(
                   '~$ormStr${settings.unitLabel} 1RM',
                   style: const TextStyle(
-                    color: AppColors.primary,
+                    color: AppColors.primarySoft,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1172,7 +1167,7 @@ class _ProgramMetaBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(
           color: week.isDeload
-              ? Colors.amber.withValues(alpha: 0.4)
+              ? AppColors.warning.withValues(alpha: 0.4)
               : AppColors.primary.withValues(alpha: 0.3),
         ),
       ),
@@ -1187,7 +1182,7 @@ class _ProgramMetaBanner extends StatelessWidget {
                   child: Icon(
                     Icons.battery_charging_full_rounded,
                     size: 14,
-                    color: Colors.amber,
+                    color: AppColors.warning,
                   ),
                 ),
               Flexible(

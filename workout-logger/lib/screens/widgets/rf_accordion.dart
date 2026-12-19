@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../theme/app_theme.dart';
 
 /// Shared disclosure control. ExpansionTile provides keyboard accessibility,
@@ -26,7 +27,7 @@ class RFAccordion extends StatelessWidget {
       right: AppSpacing.sm,
       bottom: AppSpacing.sm,
     ),
-    iconColor: AppColors.primary,
+    iconColor: AppColors.primarySoft,
     collapsedIconColor: AppColors.textMuted,
     shape: const Border(),
     collapsedShape: const Border(),

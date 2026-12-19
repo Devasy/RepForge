@@ -1,8 +1,11 @@
 // rf_inputs.dart — RepForge form input widgets
 
 import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import '../../theme/app_theme.dart';
 import 'rf_widgets.dart';
 
@@ -160,8 +163,9 @@ class _RFNumberFieldState extends State<RFNumberField> {
     super.dispose();
   }
 
-  String _format(double v) =>
-      widget.decimals > 0 ? v.toStringAsFixed(widget.decimals) : v.toInt().toString();
+  String _format(double v) => widget.decimals > 0
+      ? v.toStringAsFixed(widget.decimals)
+      : v.toInt().toString();
 
   void _startIncrement(double dir) {
     _step(dir);
@@ -176,7 +180,10 @@ class _RFNumberFieldState extends State<RFNumberField> {
   }
 
   void _step(double dir) {
-    final next = (widget.value + dir * widget.step).clamp(widget.min, widget.max);
+    final next = (widget.value + dir * widget.step).clamp(
+      widget.min,
+      widget.max,
+    );
     HapticFeedback.selectionClick();
     widget.onChanged(next);
   }
@@ -261,6 +268,9 @@ class _RFNumberFieldState extends State<RFNumberField> {
                         ),
                         decoration: const InputDecoration(
                           border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          filled: false,
                           contentPadding: EdgeInsets.zero,
                           isDense: true,
                         ),
@@ -309,7 +319,6 @@ class _RFNumberFieldState extends State<RFNumberField> {
               color: AppColors.textMuted,
               fontSize: 11,
               fontWeight: FontWeight.w500,
-              letterSpacing: 0.5,
             ),
           ),
         ],
@@ -319,68 +328,226 @@ class _RFNumberFieldState extends State<RFNumberField> {
 }
 
 // ── RFToggle ──────────────────────────────────────────────────────────────────
-// Two-option segmented toggle (e.g. kg / lbs, Compound / Isolation).
+// Connected button group: segments share a track, the selected one goes full pill.
 class RFToggle extends StatelessWidget {
   const RFToggle({
     super.key,
     required this.options,
     required this.selectedIndex,
     required this.onChanged,
-    this.color,
+    this.disabled = const {},
+    this.width,
+  });
+
+  final List<String> options;
+  final int selectedIndex;
+
+  /// Null disables the whole group.
+  final ValueChanged<int>? onChanged;
+
+  /// Indexes that cannot be picked.
+  final Set<int> disabled;
+
+  /// Required under an [IntrinsicHeight], where a [LayoutBuilder] cannot measure.
+  final double? width;
+
+  static const double _height = 48;
+  static const double _gap = 2;
+  static const double _inset = 8;
+  static const TextStyle _style = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+  );
+
+  @override
+  Widget build(BuildContext context) => width == null
+      ? LayoutBuilder(
+          builder: (context, constraints) =>
+              _rows(_columnsFor(context, constraints.maxWidth)),
+        )
+      : _rows(_columnsFor(context, width!));
+
+  Widget _rows(int columns) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (var start = 0; start < options.length; start += columns) ...[
+        if (start > 0) const SizedBox(height: _gap),
+        _row(start, columns),
+      ],
+    ],
+  );
+
+  // Large text moves options onto more rows instead of shrinking the labels.
+  int _columnsFor(BuildContext context, double width) {
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    var widest = 0.0;
+    for (final option in options) {
+      painter
+        ..text = TextSpan(text: option, style: _style)
+        ..layout();
+      widest = math.max(widest, painter.width);
+    }
+    painter.dispose();
+    for (var columns = options.length; columns > 1; columns--) {
+      if (options.length % columns != 0) continue;
+      if (widest + _inset <= (width - _gap * (columns - 1)) / columns) {
+        return columns;
+      }
+    }
+    return 1;
+  }
+
+  Widget _row(int start, int columns) => Row(
+    children: [
+      for (var i = start; i < start + columns; i++) ...[
+        if (i > start) const SizedBox(width: _gap),
+        Expanded(
+          child: _ToggleSegment(
+            label: options[i],
+            style: _style,
+            selected: i == selectedIndex,
+            radius: _radiusFor(i, columns),
+            onTap: onChanged == null || disabled.contains(i)
+                ? null
+                : () => onChanged!(i),
+          ),
+        ),
+      ],
+    ],
+  );
+
+  BorderRadius _radiusFor(int i, int columns) {
+    const outer = Radius.circular(_height / 2);
+    const inner = Radius.circular(AppRadius.sm);
+    if (i == selectedIndex) return const BorderRadius.all(outer);
+    final top = i < columns;
+    final bottom = i >= options.length - columns;
+    final left = i % columns == 0;
+    final right = i % columns == columns - 1;
+    return BorderRadius.only(
+      topLeft: top && left ? outer : inner,
+      topRight: top && right ? outer : inner,
+      bottomLeft: bottom && left ? outer : inner,
+      bottomRight: bottom && right ? outer : inner,
+    );
+  }
+}
+
+class _ToggleSegment extends StatelessWidget {
+  const _ToggleSegment({
+    required this.label,
+    required this.style,
+    required this.selected,
+    required this.radius,
+    required this.onTap,
+  });
+
+  final String label;
+  final TextStyle style;
+  final bool selected;
+  final BorderRadius radius;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    enabled: onTap != null,
+    selected: selected,
+    inMutuallyExclusiveGroup: true,
+    child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: AnimatedContainer(
+          duration: AppDurations.normal,
+          curve: Curves.easeOutCubic,
+          constraints: const BoxConstraints(minHeight: RFToggle._height),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? AppColors.primary : AppColors.glass3,
+            borderRadius: radius,
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: style.copyWith(
+              color: selected
+                  ? Colors.white
+                  : onTap == null
+                  ? AppColors.textFaint
+                  : AppColors.textSoft,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+// ── RFCompactToggle ───────────────────────────────────────────────────────────
+// Small pill switch for chart corners; use [RFToggle] where there is full width.
+class RFCompactToggle extends StatelessWidget {
+  const RFCompactToggle({
+    super.key,
+    required this.options,
+    required this.selectedIndex,
+    required this.onChanged,
   });
 
   final List<String> options;
   final int selectedIndex;
   final ValueChanged<int> onChanged;
-  final Color? color;
 
   @override
-  Widget build(BuildContext context) {
-    final c = color ?? AppColors.primary;
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.glassBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: List.generate(options.length, (i) {
-          final selected = i == selectedIndex;
-          return GestureDetector(
-            onTap: () => onChanged(i),
-            child: AnimatedContainer(
-              duration: AppDurations.fast,
-              curve: Curves.easeInOut,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              decoration: BoxDecoration(
-                color: selected ? c : Colors.transparent,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                boxShadow: selected
-                    ? [
-                        BoxShadow(
-                          color: c.withValues(alpha: 0.35),
-                          blurRadius: 8,
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Text(
-                options[i],
-                style: TextStyle(
-                  color: selected ? Colors.white : AppColors.textSoft,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(3),
+    decoration: BoxDecoration(
+      color: AppColors.glass2,
+      borderRadius: BorderRadius.circular(AppRadius.full),
+      border: Border.all(color: AppColors.glassBorder),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (i, option) in options.indexed)
+          _segment(option, i == selectedIndex, () => onChanged(i)),
+      ],
+    ),
+  );
+
+  Widget _segment(String option, bool selected, VoidCallback onTap) =>
+      Semantics(
+        button: true,
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: AppDurations.fast,
+            curve: Curves.easeOut,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.primary : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadius.full),
+            ),
+            child: Text(
+              option,
+              style: TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : AppColors.textSoft,
               ),
             ),
-          );
-        }),
-      ),
-    );
-  }
+          ),
+        ),
+      );
 }
 
 // ── RFDropdown ────────────────────────────────────────────────────────────────
@@ -422,11 +589,14 @@ class RFDropdown<T> extends StatelessWidget {
         hint: hint != null
             ? Text(hint!, style: const TextStyle(color: AppColors.textMuted))
             : null,
-        icon: const Icon(Icons.keyboard_arrow_down_rounded,
-            color: AppColors.textSoft),
+        icon: const Icon(
+          Icons.keyboard_arrow_down_rounded,
+          color: AppColors.textSoft,
+        ),
         items: items.map((item) {
-          final label =
-              labelBuilder != null ? labelBuilder!(item) : item.toString();
+          final label = labelBuilder != null
+              ? labelBuilder!(item)
+              : item.toString();
           return DropdownMenuItem<T>(value: item, child: Text(label));
         }).toList(),
       ),
@@ -468,10 +638,6 @@ class NumberPickerSheet extends StatefulWidget {
   }) {
     return showModalBottomSheet<double>(
       context: context,
-      backgroundColor: AppColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-      ),
       builder: (_) => NumberPickerSheet(
         title: title,
         initial: initial,
@@ -538,7 +704,6 @@ class _NumberPickerSheetState extends State<NumberPickerSheet> {
                 color: AppColors.textSoft,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                letterSpacing: 0.5,
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -552,7 +717,9 @@ class _NumberPickerSheetState extends State<NumberPickerSheet> {
                     _holdTimer?.cancel();
                     _holdTimer = Timer.periodic(
                       const Duration(milliseconds: 100),
-                      (_) { if (mounted) _step(-1); },
+                      (_) {
+                        if (mounted) _step(-1);
+                      },
                     );
                   },
                   onLongPressEnd: () {
@@ -578,7 +745,9 @@ class _NumberPickerSheetState extends State<NumberPickerSheet> {
                     _holdTimer?.cancel();
                     _holdTimer = Timer.periodic(
                       const Duration(milliseconds: 100),
-                      (_) { if (mounted) _step(1); },
+                      (_) {
+                        if (mounted) _step(1);
+                      },
                     );
                   },
                   onLongPressEnd: () {

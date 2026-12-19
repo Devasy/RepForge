@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import '../../services/release_service.dart';
 import '../../theme/app_theme.dart';
 import 'rf_accordion.dart';
@@ -154,7 +155,7 @@ class _UpdateNoticeState extends State<UpdateNotice> {
       return ListTile(
         leading: Icon(
           release == null ? Icons.system_update : Icons.new_releases,
-          color: release == null ? null : Colors.amber,
+          color: release == null ? null : AppColors.warning,
         ),
         title: Text(
           release == null

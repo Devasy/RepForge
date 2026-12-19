@@ -10,6 +10,8 @@ import '../services/workout_provider.dart';
 import '../services/managers/program_manager.dart';
 import '../theme/app_theme.dart';
 import 'widgets/rf_widgets.dart';
+import 'widgets/rf_shell.dart';
+import 'widgets/rf_dialogs.dart';
 
 class AiProgramGeneratorScreen extends StatefulWidget {
   const AiProgramGeneratorScreen({super.key});
@@ -46,7 +48,9 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
 
     final gemini = context.read<GeminiAiService>();
     if (!gemini.isConfigured) {
-      setState(() { _error = 'Add your Gemini API key in Profile → AI Features first.'; });
+      setState(() {
+        _error = 'Add your Gemini API key in Profile → AI Features first.';
+      });
       return;
     }
 
@@ -96,8 +100,9 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save program: $e')),
+        context.showRFSnackBar(
+          'Failed to save program: $e',
+          type: RFSnackBarType.error,
         );
       }
     }
@@ -139,81 +144,11 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
   }
 
   Widget _buildHeader(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        0,
-      ),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppColors.glass3,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(color: AppColors.glassBorder),
-              ),
-              child: const Icon(
-                Icons.arrow_back_rounded,
-                color: AppColors.textSoft,
-                size: 18,
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF7C3AED), Color(0xFF5B21B6)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primaryGlow(0.4),
-                  blurRadius: 12,
-                  spreadRadius: -4,
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.auto_awesome_rounded,
-              color: Colors.white,
-              size: 16,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'AI Program Generator',
-                  style: TextStyle(fontFamily: 'Geist', 
-                    color: AppColors.textPrimary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                Text(
-                  'Powered by Gemini',
-                  style: TextStyle(fontFamily: 'Geist', 
-                    color: AppColors.textMuted,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return RFScreenHeader(
+      title: 'AI Program Generator',
+      subtitle: 'Powered by Gemini',
+      badgeIcon: Icons.auto_awesome_rounded,
+      onBack: () => Navigator.pop(context),
     );
   }
 
@@ -226,13 +161,14 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
             children: [
               const Icon(
                 Icons.edit_note_rounded,
-                color: AppColors.primary,
+                color: AppColors.primarySoft,
                 size: 20,
               ),
               const SizedBox(width: 8),
               Text(
                 'Describe your program',
-                style: TextStyle(fontFamily: 'Geist', 
+                style: TextStyle(
+                  fontFamily: 'Geist',
                   color: AppColors.textPrimary,
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -249,7 +185,8 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
             ),
             child: TextField(
               controller: _promptCtrl,
-              style: TextStyle(fontFamily: 'Geist', 
+              style: TextStyle(
+                fontFamily: 'Geist',
                 color: AppColors.textPrimary,
                 fontSize: 14,
                 height: 1.5,
@@ -258,28 +195,23 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
               minLines: 2,
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
-                hintText:
-                    'e.g. "12-week hypertrophy program, 4 days/week, push-pull split, intermediate level"',
-                hintStyle: TextStyle(fontFamily: 'Geist', 
+                hintText: 'e.g. "12-week hypertrophy program, 4 days/week, push-pull split, intermediate level"',
+                hintStyle: TextStyle(
+                  fontFamily: 'Geist',
                   color: AppColors.textFaint,
                   fontSize: 13,
                   height: 1.5,
                 ),
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
                 contentPadding: const EdgeInsets.all(AppSpacing.md),
               ),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          Text(
-            'QUICK PROMPTS',
-            style: TextStyle(fontFamily: 'GeistMono', 
-              color: AppColors.textFaint,
-              fontSize: 9,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1.4,
-            ),
-          ),
+          const RFLabel('Quick prompts'),
           const SizedBox(height: AppSpacing.sm),
           Wrap(
             spacing: AppSpacing.sm,
@@ -299,7 +231,8 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
                   ),
                   child: Text(
                     s,
-                    style: TextStyle(fontFamily: 'Geist', 
+                    style: TextStyle(
+                      fontFamily: 'Geist',
                       color: AppColors.textSoft,
                       fontSize: 11,
                     ),
@@ -321,7 +254,6 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
 
   Widget _buildGeneratingState() {
     return GlassCard(
-      glowColor: AppColors.primary,
       child: Column(
         children: [
           const SizedBox(height: AppSpacing.sm),
@@ -336,7 +268,8 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
           const SizedBox(height: AppSpacing.md),
           Text(
             _statusText,
-            style: TextStyle(fontFamily: 'Geist', 
+            style: TextStyle(
+              fontFamily: 'Geist',
               color: AppColors.textPrimary,
               fontSize: 15,
               fontWeight: FontWeight.w600,
@@ -345,7 +278,8 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
           const SizedBox(height: AppSpacing.xs),
           Text(
             'Gemini is designing your training block…',
-            style: TextStyle(fontFamily: 'Geist', 
+            style: TextStyle(
+              fontFamily: 'Geist',
               color: AppColors.textMuted,
               fontSize: 12,
             ),
@@ -361,12 +295,17 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
       borderColor: AppColors.error.withValues(alpha: 0.4),
       child: Row(
         children: [
-          const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
+          const Icon(
+            Icons.error_outline_rounded,
+            color: AppColors.error,
+            size: 20,
+          ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               _error!,
-              style: TextStyle(fontFamily: 'Geist', 
+              style: TextStyle(
+                fontFamily: 'Geist',
                 color: AppColors.error,
                 fontSize: 13,
               ),
@@ -384,9 +323,8 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        RFSectionHeader('Generated Program'),
+        RFSectionHeader('Generated program'),
         GlassCard(
-          glowColor: AppColors.success,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -414,7 +352,8 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
                       children: [
                         Text(
                           p.name,
-                          style: TextStyle(fontFamily: 'Geist', 
+                          style: TextStyle(
+                            fontFamily: 'Geist',
                             color: AppColors.textPrimary,
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
@@ -424,7 +363,8 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
                         if (p.description != null)
                           Text(
                             p.description!,
-                            style: TextStyle(fontFamily: 'Geist', 
+                            style: TextStyle(
+                              fontFamily: 'Geist',
                               color: AppColors.textMuted,
                               fontSize: 12,
                             ),
@@ -439,10 +379,17 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
                 spacing: AppSpacing.sm,
                 runSpacing: AppSpacing.sm,
                 children: [
-                  RFChip(label: '${p.totalWeeks} weeks', color: AppColors.primary),
-                  RFChip(label: '${p.phases.length} phases', color: AppColors.secondary),
                   RFChip(
-                    label: '${p.weeks.fold(0, (s, w) => s + w.days.length)} training days',
+                    label: '${p.totalWeeks} weeks',
+                    color: AppColors.primary,
+                  ),
+                  RFChip(
+                    label: '${p.phases.length} phases',
+                    color: AppColors.secondary,
+                  ),
+                  RFChip(
+                    label:
+                        '${p.weeks.fold(0, (s, w) => s + w.days.length)} training days',
                     color: AppColors.textSoft,
                   ),
                   if (deloads > 0)
@@ -453,15 +400,7 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
                 const SizedBox(height: AppSpacing.md),
                 const Divider(color: AppColors.glassBorder, height: 1),
                 const SizedBox(height: AppSpacing.md),
-                Text(
-                  'PHASES',
-                  style: TextStyle(fontFamily: 'GeistMono', 
-                    color: AppColors.textFaint,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.4,
-                  ),
-                ),
+                const RFLabel('Phases'),
                 const SizedBox(height: AppSpacing.sm),
                 ...p.phases.map(
                   (phase) => Padding(
@@ -479,7 +418,8 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
                         const SizedBox(width: 10),
                         Text(
                           phase.name,
-                          style: TextStyle(fontFamily: 'Geist', 
+                          style: TextStyle(
+                            fontFamily: 'Geist',
                             color: AppColors.textPrimary,
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
@@ -488,7 +428,8 @@ class _AiProgramGeneratorScreenState extends State<AiProgramGeneratorScreen> {
                         const Spacer(),
                         Text(
                           'Wk ${phase.startWeek}–${phase.endWeek}',
-                          style: TextStyle(fontFamily: 'GeistMono', 
+                          style: TextStyle(
+                            fontFamily: 'GeistMono',
                             color: AppColors.textMuted,
                             fontSize: 11,
                           ),

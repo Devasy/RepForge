@@ -9,6 +9,8 @@ import '../services/workout_provider.dart';
 import '../data/exercise_database.dart';
 import '../theme/app_theme.dart';
 import 'widgets/rf_widgets.dart';
+import 'widgets/rf_shell.dart';
+import 'widgets/rf_dialogs.dart';
 
 class AddCustomExerciseScreen extends StatefulWidget {
   final Exercise? initialExercise;
@@ -71,11 +73,9 @@ class _AddCustomExerciseScreenState extends State<AddCustomExerciseScreen> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     if (_muscleId == null && !_canKeepEmptyMuscles) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select a primary muscle group'),
-          backgroundColor: AppColors.error,
-        ),
+      context.showRFSnackBar(
+        'Please select a primary muscle group',
+        type: RFSnackBarType.error,
       );
       return;
     }
@@ -108,28 +108,17 @@ class _AddCustomExerciseScreenState extends State<AddCustomExerciseScreen> {
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              _isEditing ? '$exerciseName updated!' : '$exerciseName added!',
-            ),
-            backgroundColor: AppColors.cardHigh,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-          ),
+        context.showRFSnackBar(
+          _isEditing ? '$exerciseName updated!' : '$exerciseName added!',
         );
         Navigator.of(context).pop(true);
       }
     } catch (e) {
       debugPrint('Failed to save exercise: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to save. Please try again.'),
-            backgroundColor: AppColors.error,
-          ),
+        context.showRFSnackBar(
+          'Failed to save. Please try again.',
+          type: RFSnackBarType.error,
         );
       }
     } finally {
@@ -141,33 +130,10 @@ class _AddCustomExerciseScreenState extends State<AddCustomExerciseScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        title: Text(
-          _isEditing ? 'Edit Exercise' : 'New Exercise',
-          style: const TextStyle(color: AppColors.textPrimary),
-        ),
-        iconTheme: const IconThemeData(color: AppColors.textSoft),
+      appBar: RFAppBar(
+        title: _isEditing ? 'Edit exercise' : 'New exercise',
         actions: [
-          TextButton(
-            onPressed: _isSubmitting ? null : _save,
-            child: _isSubmitting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.primary,
-                    ),
-                  )
-                : const Text(
-                    'Save',
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-          ),
+          RFHeaderAction(label: 'Save', busy: _isSubmitting, onPressed: _save),
         ],
       ),
       body: SingleChildScrollView(
@@ -192,7 +158,7 @@ class _AddCustomExerciseScreenState extends State<AddCustomExerciseScreen> {
                   children: [
                     const Icon(
                       Icons.info_outline_rounded,
-                      color: AppColors.primary,
+                      color: AppColors.primarySoft,
                       size: 18,
                     ),
                     const SizedBox(width: AppSpacing.sm),
@@ -214,7 +180,7 @@ class _AddCustomExerciseScreenState extends State<AddCustomExerciseScreen> {
               const SizedBox(height: AppSpacing.lg),
 
               // Name
-              _label('EXERCISE NAME'),
+              const RFLabel('Exercise name'),
               const SizedBox(height: AppSpacing.sm),
               Container(
                 decoration: BoxDecoration(
@@ -239,6 +205,9 @@ class _AddCustomExerciseScreenState extends State<AddCustomExerciseScreen> {
                       size: 18,
                     ),
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
                     contentPadding: EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
                       vertical: AppSpacing.md,
@@ -259,7 +228,7 @@ class _AddCustomExerciseScreenState extends State<AddCustomExerciseScreen> {
               const SizedBox(height: AppSpacing.lg),
 
               // Tracking Mode
-              _label('TRACKING TYPE'),
+              const RFLabel('Tracking type'),
               const SizedBox(height: AppSpacing.sm),
               Row(
                 children: [
@@ -287,7 +256,7 @@ class _AddCustomExerciseScreenState extends State<AddCustomExerciseScreen> {
               const SizedBox(height: AppSpacing.lg),
 
               // Category toggle
-              _label('EXERCISE CATEGORY'),
+              const RFLabel('Exercise category'),
               if (_category == 'other')
                 const Text(
                   'Not classified by the source. You can choose a category below.',
@@ -316,7 +285,7 @@ class _AddCustomExerciseScreenState extends State<AddCustomExerciseScreen> {
               const SizedBox(height: AppSpacing.lg),
 
               // Attachments & Handles section
-              _label('ATTACHMENTS / HANDLES (OPTIONAL)'),
+              const RFLabel('Attachments or handles (optional)'),
               const SizedBox(height: AppSpacing.sm),
               Container(
                 decoration: BoxDecoration(
@@ -341,6 +310,9 @@ class _AddCustomExerciseScreenState extends State<AddCustomExerciseScreen> {
                             fontSize: 13,
                           ),
                           border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          filled: false,
                           contentPadding: EdgeInsets.symmetric(
                             horizontal: AppSpacing.sm,
                             vertical: AppSpacing.sm,
@@ -352,7 +324,7 @@ class _AddCustomExerciseScreenState extends State<AddCustomExerciseScreen> {
                     IconButton(
                       icon: const Icon(
                         Icons.add_circle_outline_rounded,
-                        color: AppColors.primary,
+                        color: AppColors.primarySoft,
                         size: 22,
                       ),
                       tooltip: 'Add attachment',
@@ -409,15 +381,25 @@ class _AddCustomExerciseScreenState extends State<AddCustomExerciseScreen> {
               const SizedBox(height: AppSpacing.lg),
 
               // Muscle group grid
-              _label('PRIMARY MUSCLE GROUP'),
+              const RFLabel('Primary muscle group'),
               const SizedBox(height: AppSpacing.sm),
               _MuscleGrid(
                 selected: _muscleId,
-                onSelect: _isEditing && widget.initialExercise!.resistanceIntensities.length > 1
-                    ? null : (id) => setState(() => _muscleId = id),
+                onSelect:
+                    _isEditing &&
+                        widget.initialExercise!.resistanceIntensities.length > 1
+                    ? null
+                    : (id) => setState(() => _muscleId = id),
               ),
-              if(_isEditing && widget.initialExercise!.resistanceIntensities.length > 1)
-                const Padding(padding:EdgeInsets.only(top:8),child:Text('To change the primary muscle, ask Coach to update the complete resistance score list.',style:TextStyle(color:AppColors.textMuted))),
+              if (_isEditing &&
+                  widget.initialExercise!.resistanceIntensities.length > 1)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text(
+                    'To change the primary muscle, ask Coach to update the complete resistance score list.',
+                    style: TextStyle(color: AppColors.textMuted),
+                  ),
+                ),
 
               if (_muscleId != null) ...[
                 const SizedBox(height: AppSpacing.md),
@@ -430,9 +412,8 @@ class _AddCustomExerciseScreenState extends State<AddCustomExerciseScreen> {
                     color: AppColors.muscle(_muscleId!).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                     border: Border.all(
-                      color: AppColors.muscle(
-                        _muscleId!,
-                      ).withValues(alpha: 0.3),
+                      color: AppColors.muscle(_muscleId!)
+                          .withValues(alpha: 0.3),
                     ),
                   ),
                   child: Row(
@@ -475,18 +456,6 @@ class _AddCustomExerciseScreenState extends State<AddCustomExerciseScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _label(String text) {
-    return Text(
-      text,
-      style: const TextStyle(
-        color: AppColors.textMuted,
-        fontSize: 10,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1,
       ),
     );
   }
@@ -533,14 +502,14 @@ class _CategoryTile extends StatelessWidget {
             children: [
               Icon(
                 icon,
-                color: selected ? AppColors.primary : AppColors.textMuted,
+                color: selected ? AppColors.primarySoft : AppColors.textMuted,
                 size: 20,
               ),
               const SizedBox(height: 6),
               Text(
                 label,
                 style: TextStyle(
-                  color: selected ? AppColors.primary : AppColors.textSoft,
+                  color: selected ? AppColors.primarySoft : AppColors.textSoft,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),

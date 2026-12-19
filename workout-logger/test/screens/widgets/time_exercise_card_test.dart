@@ -98,7 +98,7 @@ void main() {
 
       expect(find.text('Stopwatch'), findsOneWidget);
       expect(find.text('Countdown'), findsOneWidget);
-      expect(find.text('HOLD TIME'), findsOneWidget);
+      expect(find.text('Hold time'), findsOneWidget);
       expect(find.text('00:00'), findsOneWidget);
       expect(find.text('10'), findsOneWidget);
       expect(find.text('45s'), findsOneWidget);
@@ -128,7 +128,7 @@ void main() {
       await tester.tap(playBtn);
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.text('HOLDING...'), findsOneWidget);
+      expect(find.text('Holding…'), findsOneWidget);
 
       // Advance time by 2 seconds
       await tester.pump(const Duration(seconds: 2));
@@ -140,7 +140,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(recordedDuration, greaterThanOrEqualTo(0));
-      expect(find.text('HOLD TIME'), findsOneWidget);
+      expect(find.text('Hold time'), findsOneWidget);
 
       // Tap Reset
       final resetBtn = find.byIcon(Icons.replay_rounded);
@@ -169,7 +169,7 @@ void main() {
       await tester.tap(find.text('Countdown'));
       await tester.pumpAndSettle();
 
-      expect(find.text('TARGET TIME'), findsOneWidget);
+      expect(find.text('Target time'), findsOneWidget);
       expect(find.text('01:00'), findsOneWidget);
 
       // Add 5 seconds (+5s)
@@ -187,7 +187,7 @@ void main() {
       // Start Countdown
       await tester.tap(find.byIcon(Icons.play_arrow_rounded));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('COUNTING DOWN'), findsOneWidget);
+      expect(find.text('Counting down'), findsOneWidget);
 
       // Advance time
       await tester.pump(const Duration(seconds: 1));
@@ -248,12 +248,12 @@ void main() {
       await tester.tap(find.byIcon(Icons.edit_outlined));
       await tester.pumpAndSettle();
 
-      expect(find.text('Set Duration (seconds)'), findsOneWidget);
+      expect(find.text('Set duration (seconds)'), findsOneWidget);
 
       // Cancel
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
-      expect(find.text('Set Duration (seconds)'), findsNothing);
+      expect(find.text('Set duration (seconds)'), findsNothing);
 
       // Open again and set
       await tester.tap(find.byIcon(Icons.edit_outlined));

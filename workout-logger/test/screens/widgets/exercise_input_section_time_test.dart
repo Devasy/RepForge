@@ -79,7 +79,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(TimeExerciseCard), findsOneWidget);
-      expect(find.text('REPS'), findsNothing);
+      expect(find.text('Reps'), findsNothing);
     });
 
     testWidgets('renders recommendation card with target duration and reasoning', (tester) async {

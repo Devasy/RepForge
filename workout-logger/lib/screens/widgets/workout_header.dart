@@ -1,7 +1,9 @@
 // workout_header.dart — Header bar for WorkoutFlowScreen
 
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+
 import '../../theme/app_theme.dart';
 import 'rf_widgets.dart';
 import 'rf_shell.dart';
@@ -48,14 +50,18 @@ class _WorkoutHeaderState extends State<WorkoutHeader> {
   void initState() {
     super.initState();
     _updateElapsed();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _updateElapsed());
+    _ticker = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _updateElapsed(),
+    );
   }
 
   void _updateElapsed() {
     if (widget.workoutStartTime == null) return;
     setState(() {
-      _elapsedSeconds =
-          DateTime.now().difference(widget.workoutStartTime!).inSeconds;
+      _elapsedSeconds = DateTime.now()
+          .difference(widget.workoutStartTime!)
+          .inSeconds;
     });
   }
 
@@ -92,11 +98,7 @@ class _WorkoutHeaderState extends State<WorkoutHeader> {
           onFinish: widget.onFinish,
         ),
       ],
-      bottom: RFProgressBar(
-        value: widget.progress,
-        height: 3,
-        showGlow: false,
-      ),
+      bottom: RFProgressBar(value: widget.progress, height: 3),
     );
   }
 }
@@ -128,7 +130,11 @@ class _ElapsedChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.timer_outlined, size: 13, color: AppColors.textMuted),
+            const Icon(
+              Icons.timer_outlined,
+              size: 13,
+              color: AppColors.textMuted,
+            ),
             const SizedBox(width: 5),
             Text(
               label,
@@ -163,7 +169,6 @@ class _OptionsMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
-      color: AppColors.cardHigh,
       icon: const Icon(
         Icons.more_vert_rounded,
         color: AppColors.textSoft,
@@ -197,8 +202,10 @@ class _OptionsMenu extends StatelessWidget {
         const PopupMenuDivider(),
         const PopupMenuItem(
           value: 'finish',
-          child: Text('Finish Workout',
-              style: TextStyle(color: AppColors.success)),
+          child: Text(
+            'Finish Workout',
+            style: TextStyle(color: AppColors.success),
+          ),
         ),
       ],
     );

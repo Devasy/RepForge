@@ -13,13 +13,17 @@ import 'edit_workout_session_screen.dart';
 import 'widgets/rf_widgets.dart';
 import 'widgets/session_details_sheet.dart';
 import 'widgets/calendar_grid.dart';
+import 'widgets/rf_dialogs.dart';
+import 'widgets/rf_shell.dart';
 
-const Color _hcColor = Color(0xFF4ECDC4);
+const Color _hcColor = AppColors.health;
 
 String _sessionTitle(WorkoutSession session, WorkoutProvider provider) {
   if (session.routineId != null) {
-    return provider.routines.cast<Routine?>().firstWhere(
-          (r) => r?.id == session.routineId, orElse: () => null)?.name ??
+    return provider.routines
+            .cast<Routine?>()
+            .firstWhere((r) => r?.id == session.routineId, orElse: () => null)
+            ?.name ??
         'Workout';
   }
   final importedTitle =
@@ -50,11 +54,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
     super.dispose();
   }
 
-  List<WorkoutSession> _filtered(List<WorkoutSession> sessions, WorkoutProvider provider) {
+  List<WorkoutSession> _filtered(
+    List<WorkoutSession> sessions,
+    WorkoutProvider provider,
+  ) {
     if (_query.isEmpty) return sessions;
     final q = _query.toLowerCase();
     return sessions.where((s) {
-      final dateStr = DateFormat('EEEE MMM d yyyy').format(s.date).toLowerCase();
+      final dateStr = DateFormat('EEEE MMM d yyyy')
+          .format(s.date)
+          .toLowerCase();
       if (dateStr.contains(q)) return true;
       if (_sessionTitle(s, provider).toLowerCase().contains(q)) return true;
       return s.exercises.any((e) {
@@ -75,15 +84,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   Map<int, CalendarDayData> _buildCalendarData(List<WorkoutSession> sessions) {
     final map = <int, CalendarDayData>{};
-    final monthSessions = sessions.where((s) =>
-        s.date.year == _calendarMonth.year && s.date.month == _calendarMonth.month);
+    final monthSessions = sessions.where(
+      (s) =>
+          s.date.year == _calendarMonth.year &&
+          s.date.month == _calendarMonth.month,
+    );
     final dayVolumes = <int, double>{};
     for (final s in monthSessions) {
       dayVolumes[s.date.day] = (dayVolumes[s.date.day] ?? 0) + s.totalVolume;
     }
     for (final entry in dayVolumes.entries) {
       final vol = entry.value;
-      final intensity = vol > 15000 ? 3 : vol > 5000 ? 2 : 1;
+      final intensity = vol > 15000
+          ? 3
+          : vol > 5000
+          ? 2
+          : 1;
       map[entry.key] = CalendarDayData(intensity: intensity);
     }
     return map;
@@ -100,94 +116,120 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final months = grouped.keys.toList();
 
     final totalVolume = all.fold<double>(0, (s, e) => s + e.totalVolume);
-    final hasUnsynced = settings.healthConnectEnabled && all.any((s) => s.hcSyncedAt == null && s.importSource == null);
+    final hasUnsynced =
+        settings.healthConnectEnabled &&
+        all.any((s) => s.hcSyncedAt == null && s.importSource == null);
 
     return Stack(
       children: [
         const AmbientGlow(),
         SafeArea(
-            bottom: false,
-            child: CustomScrollView(
-              physics: const BouncingScrollPhysics(),
-              slivers: [
-                // Header
+          bottom: false,
+          child: CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: [
+              // Header
+              SliverToBoxAdapter(
+                child: _buildHeader(
+                  context,
+                  hasUnsynced: hasUnsynced,
+                  historyManager: historyManager,
+                ),
+              ),
+
+              // Search bar (animated)
+              if (_showSearch)
                 SliverToBoxAdapter(
-                  child: _buildHeader(context, hasUnsynced: hasUnsynced, historyManager: historyManager),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: _SearchBar(
+                      controller: _searchController,
+                      onChanged: (v) => setState(() => _query = v),
+                    ),
+                  ),
                 ),
 
-                // Search bar (animated)
-                if (_showSearch)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: _SearchBar(
-                        controller: _searchController,
-                        onChanged: (v) => setState(() => _query = v),
-                      ),
-                    ),
-                  ),
-
-                // Lifetime summary
-                SliverToBoxAdapter(
-                  child: _buildSummaryCard(all: all, totalVolume: totalVolume, settings: settings),
+              // Lifetime summary
+              SliverToBoxAdapter(
+                child: _buildSummaryCard(
+                  all: all,
+                  totalVolume: totalVolume,
+                  settings: settings,
                 ),
+              ),
 
-                // Calendar card
-                if (_query.isEmpty)
-                  SliverToBoxAdapter(
-                    child: _buildCalendarCard(all),
-                  ),
+              // Calendar card
+              if (_query.isEmpty)
+                SliverToBoxAdapter(child: _buildCalendarCard(all)),
 
-                // Session list
-                if (filtered.isEmpty)
-                  SliverFillRemaining(
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.history_rounded, size: 48, color: AppColors.textFaint),
-                          const SizedBox(height: 12),
-                          Text(
-                            _query.isNotEmpty ? 'No results' : 'No Workout History',
-                            style: TextStyle(fontFamily: 'Geist', fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+              // Session list
+              if (filtered.isEmpty)
+                SliverFillRemaining(
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.history_rounded,
+                          size: 48,
+                          color: AppColors.textFaint,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          _query.isNotEmpty
+                              ? 'No results'
+                              : 'No Workout History',
+                          style: TextStyle(
+                            fontFamily: 'Geist',
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textMuted,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _query.isNotEmpty ? 'Try a different search term' : 'Complete a workout to see it here',
-                            style: TextStyle(fontFamily: 'Geist', fontSize: 13, color: AppColors.textFaint),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _query.isNotEmpty
+                              ? 'Try a different search term'
+                              : 'Complete a workout to see it here',
+                          style: TextStyle(
+                            fontFamily: 'Geist',
+                            fontSize: 13,
+                            color: AppColors.textFaint,
                           ),
-                        ],
-                      ),
-                    ),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, i) {
-                          final month = months[i];
-                          final sessions = grouped[month]!;
-                          return _MonthGroup(
-                            month: month,
-                            sessions: sessions,
-                            provider: provider,
-                            historyManager: historyManager,
-                            settings: settings,
-                          );
-                        },
-                        childCount: months.length,
-                      ),
+                        ),
+                      ],
                     ),
                   ),
-              ],
-            ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate((context, i) {
+                      final month = months[i];
+                      final sessions = grouped[month]!;
+                      return _MonthGroup(
+                        month: month,
+                        sessions: sessions,
+                        provider: provider,
+                        historyManager: historyManager,
+                        settings: settings,
+                      );
+                    }, childCount: months.length),
+                  ),
+                ),
+            ],
           ),
-        ],
-      );
+        ),
+      ],
+    );
   }
 
-  Widget _buildHeader(BuildContext context, {required bool hasUnsynced, required HistoryManager historyManager}) {
+  Widget _buildHeader(
+    BuildContext context, {
+    required bool hasUnsynced,
+    required HistoryManager historyManager,
+  }) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
       child: Row(
@@ -198,18 +240,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'LOG',
-                  style: TextStyle(fontFamily: 'Geist', 
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textFaint,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
                   'History',
-                  style: TextStyle(fontFamily: 'Geist', 
+                  style: TextStyle(
+                    fontFamily: 'Geist',
                     fontSize: 28,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -223,12 +256,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
             GestureDetector(
               onTap: () {
                 historyManager.syncAllUnsynced();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  _snackBar('Syncing all unsynced workouts…'),
-                );
+                context.showRFSnackBar('Syncing all unsynced workouts…');
               },
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 margin: const EdgeInsets.only(right: 8),
                 decoration: BoxDecoration(
                   color: _hcColor.withValues(alpha: 0.12),
@@ -240,12 +274,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   children: [
                     Icon(Icons.favorite_rounded, size: 13, color: _hcColor),
                     SizedBox(width: 5),
-                    Text('Sync', style: TextStyle(color: _hcColor, fontSize: 12, fontWeight: FontWeight.w600)),
+                    Text(
+                      'Sync',
+                      style: TextStyle(
+                        color: _hcColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
-          GestureDetector(
+          RFIconButton(
+            icon: _showSearch ? Icons.close_rounded : Icons.search_rounded,
+            tooltip: _showSearch ? 'Close search' : 'Search workouts',
+            color: _showSearch ? AppColors.primarySoft : null,
             onTap: () => setState(() {
               _showSearch = !_showSearch;
               if (!_showSearch) {
@@ -253,35 +297,23 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 _searchController.clear();
               }
             }),
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: _showSearch ? AppColors.primary.withValues(alpha: 0.15) : AppColors.glass2,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: _showSearch ? AppColors.primary.withValues(alpha: 0.4) : AppColors.glassBorder,
-                ),
-              ),
-              child: Icon(
-                _showSearch ? Icons.close_rounded : Icons.search_rounded,
-                size: 16,
-                color: _showSearch ? AppColors.primary : AppColors.textMuted,
-              ),
-            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildSummaryCard({required List<WorkoutSession> all, required double totalVolume, required SettingsProvider settings}) {
+  Widget _buildSummaryCard({
+    required List<WorkoutSession> all,
+    required double totalVolume,
+    required SettingsProvider settings,
+  }) {
     final displayVol = settings.toDisplay(totalVolume);
     final volStr = displayVol >= 1000000
         ? '${(displayVol / 1000000).toStringAsFixed(1)}M'
         : displayVol >= 1000
-            ? '${(displayVol / 1000).toStringAsFixed(0)}k'
-            : displayVol.toStringAsFixed(0);
+        ? '${(displayVol / 1000).toStringAsFixed(0)}k'
+        : displayVol.toStringAsFixed(0);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -290,11 +322,24 @@ class _HistoryScreenState extends State<HistoryScreen> {
         child: IntrinsicHeight(
           child: Row(
             children: [
-              _SummaryCell(label: 'WORKOUTS', value: '${all.length}', unit: 'total'),
+              _SummaryCell(
+                label: 'Workouts',
+                value: '${all.length}',
+                unit: 'total',
+              ),
               const _VertDivider(),
-              _SummaryCell(label: 'VOLUME', value: volStr, unit: settings.unitLabel),
+              _SummaryCell(
+                label: 'Volume',
+                value: volStr,
+                unit: settings.unitLabel,
+              ),
               const _VertDivider(),
-              _SummaryCell(label: 'THIS MONTH', value: '${all.where((s) => s.date.month == DateTime.now().month && s.date.year == DateTime.now().year).length}', unit: 'sessions'),
+              _SummaryCell(
+                label: 'This month',
+                value:
+                    '${all.where((s) => s.date.month == DateTime.now().month && s.date.year == DateTime.now().year).length}',
+                unit: 'sessions',
+              ),
             ],
           ),
         ),
@@ -304,8 +349,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   Widget _buildCalendarCard(List<WorkoutSession> sessions) {
     final monthLabel = DateFormat('MMMM yyyy').format(_calendarMonth);
-    final monthSessions = sessions.where((s) =>
-        s.date.year == _calendarMonth.year && s.date.month == _calendarMonth.month).length;
+    final monthSessions = sessions
+        .where(
+          (s) =>
+              s.date.year == _calendarMonth.year &&
+              s.date.month == _calendarMonth.month,
+        )
+        .length;
     final calData = _buildCalendarData(sessions);
 
     return Padding(
@@ -316,26 +366,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
           children: [
             Row(
               children: [
-                GestureDetector(
+                RFIconButton(
+                  icon: Icons.chevron_left_rounded,
+                  tooltip: 'Previous month',
+                  size: 36,
                   onTap: () => setState(() {
-                    _calendarMonth = DateTime(_calendarMonth.year, _calendarMonth.month - 1);
+                    _calendarMonth = DateTime(
+                      _calendarMonth.year,
+                      _calendarMonth.month - 1,
+                    );
                     _selectedDay = null;
                   }),
-                  child: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: AppColors.glass2,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.chevron_left_rounded, size: 18, color: AppColors.textMuted),
-                  ),
                 ),
                 Expanded(
                   child: Column(
                     children: [
                       Text(
                         monthLabel,
-                        style: TextStyle(fontFamily: 'Geist', 
+                        style: TextStyle(
+                          fontFamily: 'Geist',
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: AppColors.textPrimary,
@@ -344,28 +393,31 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                       Text(
                         '$monthSessions session${monthSessions == 1 ? '' : 's'}',
-                        style: TextStyle(fontFamily: 'Geist', fontSize: 11, color: AppColors.textMuted),
+                        style: TextStyle(
+                          fontFamily: 'Geist',
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                        ),
                         textAlign: TextAlign.center,
                       ),
                     ],
                   ),
                 ),
-                GestureDetector(
+                RFIconButton(
+                  icon: Icons.chevron_right_rounded,
+                  tooltip: 'Next month',
+                  size: 36,
                   onTap: () => setState(() {
-                    final next = DateTime(_calendarMonth.year, _calendarMonth.month + 1);
-                    if (next.isBefore(DateTime.now()) || next.month == DateTime.now().month) {
+                    final next = DateTime(
+                      _calendarMonth.year,
+                      _calendarMonth.month + 1,
+                    );
+                    if (next.isBefore(DateTime.now()) ||
+                        next.month == DateTime.now().month) {
                       _calendarMonth = next;
                       _selectedDay = null;
                     }
                   }),
-                  child: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: AppColors.glass2,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textMuted),
-                  ),
                 ),
               ],
             ),
@@ -375,7 +427,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
               month: _calendarMonth.month,
               workoutDays: calData,
               selectedDay: _selectedDay,
-              onDayTap: (day) => setState(() => _selectedDay = _selectedDay == day ? null : day),
+              onDayTap: (day) => setState(
+                () => _selectedDay = _selectedDay == day ? null : day,
+              ),
             ),
           ],
         ),
@@ -387,7 +441,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
 // ── Summary cell ───────────────────────────────────────────────────────────────
 
 class _SummaryCell extends StatelessWidget {
-  const _SummaryCell({required this.label, required this.value, required this.unit});
+  const _SummaryCell({
+    required this.label,
+    required this.value,
+    required this.unit,
+  });
   final String label;
   final String value;
   final String unit;
@@ -399,17 +457,18 @@ class _SummaryCell extends StatelessWidget {
         children: [
           Text(
             label,
-            style: TextStyle(fontFamily: 'Geist', 
-              fontSize: 9,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textFaint,
-              letterSpacing: 0.8,
+            style: TextStyle(
+              fontFamily: 'Geist',
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textSoft,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             value,
-            style: TextStyle(fontFamily: 'GeistMono', 
+            style: TextStyle(
+              fontFamily: 'GeistMono',
               fontSize: 22,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
@@ -417,7 +476,11 @@ class _SummaryCell extends StatelessWidget {
           ),
           Text(
             unit,
-            style: TextStyle(fontFamily: 'Geist', fontSize: 10, color: AppColors.textMuted),
+            style: TextStyle(
+              fontFamily: 'Geist',
+              fontSize: 10,
+              color: AppColors.textMuted,
+            ),
           ),
         ],
       ),
@@ -447,19 +510,34 @@ class _SearchBar extends StatelessWidget {
       height: 44,
       decoration: BoxDecoration(
         color: AppColors.glass2,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: AppColors.glassBorder),
       ),
       child: TextField(
         controller: controller,
         onChanged: onChanged,
         autofocus: true,
-        style: TextStyle(fontFamily: 'Geist', color: AppColors.textPrimary, fontSize: 14),
+        style: TextStyle(
+          fontFamily: 'Geist',
+          color: AppColors.textPrimary,
+          fontSize: 14,
+        ),
         decoration: InputDecoration(
           hintText: 'Search by date, title or exercise…',
-          hintStyle: TextStyle(fontFamily: 'Geist', color: AppColors.textMuted, fontSize: 14),
-          prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted, size: 18),
+          hintStyle: TextStyle(
+            fontFamily: 'Geist',
+            color: AppColors.textMuted,
+            fontSize: 14,
+          ),
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            color: AppColors.textMuted,
+            size: 18,
+          ),
           border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          filled: false,
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
         ),
       ),
@@ -494,18 +572,25 @@ class _MonthGroup extends StatelessWidget {
             children: [
               Text(
                 month,
-                style: TextStyle(fontFamily: 'Geist', 
+                style: TextStyle(
+                  fontFamily: 'Geist',
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSoft,
                 ),
               ),
               const SizedBox(width: 10),
-              Expanded(child: Container(height: 1, color: AppColors.glassBorder)),
+              Expanded(
+                child: Container(height: 1, color: AppColors.glassBorder),
+              ),
               const SizedBox(width: 10),
               Text(
                 '${sessions.length}',
-                style: TextStyle(fontFamily: 'GeistMono', fontSize: 11, color: AppColors.textMuted),
+                style: TextStyle(
+                  fontFamily: 'GeistMono',
+                  fontSize: 11,
+                  color: AppColors.textMuted,
+                ),
               ),
             ],
           ),
@@ -515,7 +600,10 @@ class _MonthGroup extends StatelessWidget {
             session: s,
             provider: provider,
             historyManager: historyManager,
-            showSync: settings.healthConnectEnabled && s.hcSyncedAt == null && s.importSource == null,
+            showSync:
+                settings.healthConnectEnabled &&
+                s.hcSyncedAt == null &&
+                s.importSource == null,
           ),
         ),
       ],
@@ -541,11 +629,7 @@ class _HistoryCard extends StatelessWidget {
   void _openDetails(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.surface,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-      ),
       builder: (_) => DraggableScrollableSheet(
         initialChildSize: 0.7,
         minChildSize: 0.5,
@@ -558,7 +642,9 @@ class _HistoryCard extends StatelessWidget {
           onEdit: () {
             Navigator.of(ctx).pop();
             Navigator.of(context).push<bool>(
-              MaterialPageRoute(builder: (_) => EditWorkoutSessionScreen(session: session)),
+              MaterialPageRoute(
+                builder: (_) => EditWorkoutSessionScreen(session: session),
+              ),
             );
           },
           onDelete: () async {
@@ -571,41 +657,28 @@ class _HistoryCard extends StatelessWidget {
   }
 
   Future<bool> _confirmDelete(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.cardHigh,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
-        title: const Text('Delete Workout?', style: TextStyle(color: AppColors.textPrimary)),
-        content: Text(
+    final confirmed = await showRFConfirmDialog(
+      context,
+      title: 'Delete workout?',
+      content:
           'Delete workout from ${DateFormat('MMMM d, yyyy').format(session.date)}? This cannot be undone.',
-          style: const TextStyle(color: AppColors.textSoft),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel', style: TextStyle(color: AppColors.textSoft)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      confirmText: 'Delete',
+      isDanger: true,
     );
 
     if (confirmed == true && context.mounted) {
-      final messenger = ScaffoldMessenger.of(context);
       try {
         await provider.deleteWorkoutSession(session.id);
         if (context.mounted) {
-          messenger.showSnackBar(_snackBar('Workout deleted'));
+          context.showRFSnackBar('Workout deleted');
         }
         return true;
       } catch (e) {
         if (context.mounted) {
-          messenger.showSnackBar(_snackBar('Failed to delete workout', isError: true));
+          context.showRFSnackBar(
+            'Failed to delete workout',
+            type: RFSnackBarType.error,
+          );
         }
       }
     }
@@ -615,11 +688,13 @@ class _HistoryCard extends StatelessWidget {
   void _handleMenu(BuildContext context, String value) {
     if (value == 'edit') {
       Navigator.of(context).push<bool>(
-        MaterialPageRoute(builder: (_) => EditWorkoutSessionScreen(session: session)),
+        MaterialPageRoute(
+          builder: (_) => EditWorkoutSessionScreen(session: session),
+        ),
       );
     } else if (value == 'sync') {
       historyManager.syncSession(session);
-      ScaffoldMessenger.of(context).showSnackBar(_snackBar('Syncing to Health Connect…'));
+      context.showRFSnackBar('Syncing to Health Connect…');
     } else if (value == 'delete') {
       _confirmDelete(context);
     }
@@ -633,7 +708,9 @@ class _HistoryCard extends StatelessWidget {
     final setCount = session.exercises.fold(0, (s, e) => s + e.sets.length);
     final settings = context.read<SettingsProvider>();
     final vol = settings.toDisplay(session.totalVolume);
-    final volStr = vol >= 1000 ? '${(vol / 1000).toStringAsFixed(1)}k' : vol.toStringAsFixed(0);
+    final volStr = vol >= 1000
+        ? '${(vol / 1000).toStringAsFixed(1)}k'
+        : vol.toStringAsFixed(0);
     final duration = session.duration;
     final routineName = _sessionTitle(session, provider);
 
@@ -651,18 +728,30 @@ class _HistoryCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 decoration: BoxDecoration(
                   color: AppColors.glass2,
-                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(18)),
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(18),
+                  ),
                 ),
                 child: Column(
                   children: [
                     Text(
-                      dayAbbr.toUpperCase(),
-                      style: TextStyle(fontFamily: 'Geist', fontSize: 9, fontWeight: FontWeight.w600, color: AppColors.textMuted, letterSpacing: 0.6),
+                      dayAbbr,
+                      style: TextStyle(
+                        fontFamily: 'Geist',
+                        fontSize: 9,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textMuted,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '$dayNum',
-                      style: TextStyle(fontFamily: 'GeistMono', fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                      style: TextStyle(
+                        fontFamily: 'GeistMono',
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ],
                 ),
@@ -679,14 +768,23 @@ class _HistoryCard extends StatelessWidget {
                     children: [
                       Text(
                         routineName,
-                        style: TextStyle(fontFamily: 'Geist', fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                        style: TextStyle(
+                          fontFamily: 'Geist',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 3),
                       Text(
                         '$exCount exercises · $setCount sets${duration > 0 ? ' · ${duration}m' : ''}',
-                        style: TextStyle(fontFamily: 'Geist', fontSize: 11, color: AppColors.textMuted),
+                        style: TextStyle(
+                          fontFamily: 'Geist',
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                        ),
                       ),
                     ],
                   ),
@@ -700,27 +798,52 @@ class _HistoryCard extends StatelessWidget {
                   children: [
                     Text(
                       volStr,
-                      style: TextStyle(fontFamily: 'GeistMono', 
+                      style: TextStyle(
+                        fontFamily: 'GeistMono',
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                         color: AppColors.secondary,
                       ),
                     ),
-                    Text(settings.unitLabel, style: TextStyle(fontFamily: 'Geist', fontSize: 10, color: AppColors.textMuted)),
+                    Text(
+                      settings.unitLabel,
+                      style: TextStyle(
+                        fontFamily: 'Geist',
+                        fontSize: 10,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
                   ],
                 ),
               ),
               // Menu
               PopupMenuButton<String>(
-                color: AppColors.cardHigh,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-                icon: const Icon(Icons.more_vert_rounded, color: AppColors.textMuted, size: 18),
+                icon: const Icon(
+                  Icons.more_vert_rounded,
+                  color: AppColors.textMuted,
+                  size: 18,
+                ),
                 onSelected: (v) => _handleMenu(context, v),
                 itemBuilder: (_) => [
-                  _menuItem(value: 'edit', icon: Icons.edit_outlined, label: 'Edit', color: AppColors.primary),
+                  _menuItem(
+                    value: 'edit',
+                    icon: Icons.edit_outlined,
+                    label: 'Edit',
+                    color: AppColors.primarySoft,
+                  ),
                   if (showSync)
-                    _menuItem(value: 'sync', icon: Icons.favorite_outlined, label: 'Sync to Health Connect', color: _hcColor),
-                  _menuItem(value: 'delete', icon: Icons.delete_outline, label: 'Delete', color: AppColors.error),
+                    _menuItem(
+                      value: 'sync',
+                      icon: Icons.favorite_outlined,
+                      label: 'Sync to Health Connect',
+                      color: _hcColor,
+                    ),
+                  _menuItem(
+                    value: 'delete',
+                    icon: Icons.delete_outline,
+                    label: 'Delete',
+                    color: AppColors.error,
+                  ),
                 ],
               ),
             ],
@@ -730,7 +853,12 @@ class _HistoryCard extends StatelessWidget {
     );
   }
 
-  PopupMenuItem<String> _menuItem({required String value, required IconData icon, required String label, required Color color}) {
+  PopupMenuItem<String> _menuItem({
+    required String value,
+    required IconData icon,
+    required String label,
+    required Color color,
+  }) {
     return PopupMenuItem<String>(
       value: value,
       child: Row(
@@ -742,16 +870,4 @@ class _HistoryCard extends StatelessWidget {
       ),
     );
   }
-}
-
-// ── Helpers ────────────────────────────────────────────────────────────────────
-
-SnackBar _snackBar(String msg, {bool isError = false}) {
-  return SnackBar(
-    content: Text(msg, style: const TextStyle(color: AppColors.textPrimary)),
-    backgroundColor: isError ? AppColors.error : AppColors.cardHigh,
-    behavior: SnackBarBehavior.floating,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-    duration: const Duration(seconds: 2),
-  );
 }

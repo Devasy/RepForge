@@ -4,6 +4,7 @@ import '../../data/exercise_database.dart';
 import '../../services/extended_exercise_library.dart';
 import '../../theme/app_theme.dart';
 import 'body_heatmap.dart';
+import 'rf_inputs.dart';
 
 enum _IntensityKind { resistance, stretch }
 
@@ -73,9 +74,12 @@ class _MuscleIntensityMapState extends State<MuscleIntensityMap> {
           ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          (kind == _IntensityKind.resistance ? profile.resistanceAttribution : profile.stretchAttribution) == 'User/coach estimate'
-            ? 'Independent estimates · normalized to 0–10. Legacy scores retain decimal precision. Stretch is separate from resistance.'
-            : 'Source intensity · 1–10. These are reference scores, not measured activation percentages. Stretch is separate from resistance.',
+          (kind == _IntensityKind.resistance
+                      ? profile.resistanceAttribution
+                      : profile.stretchAttribution) ==
+                  'User/coach estimate'
+              ? 'Independent estimates · normalized to 0–10. Legacy scores retain decimal precision. Stretch is separate from resistance.'
+              : 'Source intensity · 1–10. These are reference scores, not measured activation percentages. Stretch is separate from resistance.',
           style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
         ),
         const SizedBox(height: AppSpacing.xs),
@@ -118,21 +122,14 @@ class _IntensitySelector extends StatelessWidget {
   final ValueChanged<_IntensityKind> onChanged;
 
   @override
-  Widget build(BuildContext context) => SegmentedButton<_IntensityKind>(
-    segments: [
-      ButtonSegment(
-        value: _IntensityKind.resistance,
-        label: const Text('Resistance'),
-        enabled: profile.resistance.isNotEmpty,
-      ),
-      ButtonSegment(
-        value: _IntensityKind.stretch,
-        label: const Text('Stretch'),
-        enabled: profile.stretch.isNotEmpty,
-      ),
-    ],
-    selected: {selected},
-    onSelectionChanged: (value) => onChanged(value.single),
+  Widget build(BuildContext context) => RFToggle(
+    options: const ['Resistance', 'Stretch'],
+    selectedIndex: selected.index,
+    disabled: {
+      if (profile.resistance.isEmpty) _IntensityKind.resistance.index,
+      if (profile.stretch.isEmpty) _IntensityKind.stretch.index,
+    },
+    onChanged: (i) => onChanged(_IntensityKind.values[i]),
   );
 }
 

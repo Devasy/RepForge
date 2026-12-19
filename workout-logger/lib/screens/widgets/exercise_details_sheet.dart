@@ -12,6 +12,7 @@ import '../add_custom_exercise_screen.dart';
 import 'rf_widgets.dart';
 import 'exercise_muscle_map.dart';
 import 'exercise_demonstration_section.dart';
+import 'rf_dialogs.dart';
 
 class ExerciseDetailsSheet extends StatelessWidget {
   const ExerciseDetailsSheet({
@@ -28,7 +29,7 @@ class ExerciseDetailsSheet extends StatelessWidget {
     final settings = context.watch<SettingsProvider>();
     final lastSession = provider.getLastSessionForExercise(exercise.id);
     final growthModel = provider.getGrowthModel(exercise.id);
-    final color = exercise.isCustom ? AppColors.warning : AppColors.primary;
+    final color = exercise.isCustom ? AppColors.warning : AppColors.primarySoft;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
@@ -132,7 +133,7 @@ class ExerciseDetailsSheet extends StatelessWidget {
                   ),
                   child: const Icon(
                     Icons.edit_outlined,
-                    color: AppColors.primary,
+                    color: AppColors.primarySoft,
                     size: 20,
                   ),
                 ),
@@ -160,7 +161,7 @@ class ExerciseDetailsSheet extends StatelessWidget {
           if (exercise.availableHandles != null &&
               exercise.availableHandles!.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.md),
-            const RFSectionHeader('Available Attachments'),
+            const RFSectionHeader('Available attachments'),
             const SizedBox(height: AppSpacing.sm),
             Wrap(
               spacing: AppSpacing.xs,
@@ -217,7 +218,7 @@ class ExerciseDetailsSheet extends StatelessWidget {
           const SizedBox(height: AppSpacing.lg),
 
           if (provider.muscleProfileFor(exercise.id) == null) ...[
-            const RFSectionHeader('Muscle Activation'),
+            const RFSectionHeader('Muscle activation'),
             const SizedBox(height: AppSpacing.sm),
             const Text(
               'Estimated muscle involvement, not measured activation or growth.',
@@ -256,7 +257,6 @@ class ExerciseDetailsSheet extends StatelessWidget {
                         value: a.activationPercentage / 100,
                         color: muscleColor,
                         height: 6,
-                        showGlow: false,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
@@ -281,7 +281,7 @@ class ExerciseDetailsSheet extends StatelessWidget {
           // Last session
           if (lastSession != null) ...[
             const SizedBox(height: AppSpacing.md),
-            const RFSectionHeader('Last Session'),
+            const RFSectionHeader('Last session'),
             const SizedBox(height: AppSpacing.sm),
             Wrap(
               spacing: 6,
@@ -360,64 +360,24 @@ class ExerciseDetailsSheet extends StatelessWidget {
   }
 
   Future<void> _confirmDelete(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.cardHigh,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-        title: const Text(
-          'Delete Exercise?',
-          style: TextStyle(color: AppColors.textPrimary),
-        ),
-        content: Text(
-          'Delete "${exercise.name}"? This cannot be undone.',
-          style: const TextStyle(color: AppColors.textSoft),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(color: AppColors.textSoft),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await showRFConfirmDialog(
+      context,
+      title: 'Delete exercise?',
+      content: 'Delete "${exercise.name}"? This cannot be undone.',
+      confirmText: 'Delete',
+      isDanger: true,
     );
 
     if (confirmed == true && context.mounted) {
-      final messenger = ScaffoldMessenger.of(context);
       final nav = Navigator.of(context);
       final success = await provider.deleteCustomExercise(exercise.id);
       if (success && context.mounted) {
+        context.showRFSnackBar('"${exercise.name}" deleted');
         nav.pop();
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text('"${exercise.name}" deleted'),
-            backgroundColor: AppColors.cardHigh,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-          ),
-        );
       } else if (context.mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text('"${exercise.name}" could not be deleted'),
-            backgroundColor: AppColors.error,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-          ),
+        context.showRFSnackBar(
+          '"${exercise.name}" could not be deleted',
+          type: RFSnackBarType.error,
         );
       }
     }

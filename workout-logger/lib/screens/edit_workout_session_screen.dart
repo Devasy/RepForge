@@ -11,6 +11,7 @@ import '../theme/app_theme.dart';
 import 'widgets/rf_widgets.dart';
 import 'widgets/rf_dialogs.dart';
 import 'widgets/editable_exercise_card.dart';
+import 'widgets/rf_shell.dart';
 
 class EditWorkoutSessionScreen extends StatefulWidget {
   const EditWorkoutSessionScreen({super.key, required this.session});
@@ -87,13 +88,15 @@ class _EditWorkoutSessionScreenState extends State<EditWorkoutSessionScreen> {
       ),
     );
     if (picked != null) {
-      setState(() => _selectedDate = DateTime(
-            picked.year,
-            picked.month,
-            picked.day,
-            _selectedTime.hour,
-            _selectedTime.minute,
-          ));
+      setState(
+        () => _selectedDate = DateTime(
+          picked.year,
+          picked.month,
+          picked.day,
+          _selectedTime.hour,
+          _selectedTime.minute,
+        ),
+      );
       _markChanged();
     }
   }
@@ -132,11 +135,13 @@ class _EditWorkoutSessionScreenState extends State<EditWorkoutSessionScreen> {
       final last = _exercises[exerciseIndex].sets.isNotEmpty
           ? _exercises[exerciseIndex].sets.last
           : null;
-      _exercises[exerciseIndex].sets.add(EditableSet(
-        weight: last?.weight ?? 0,
-        reps: last?.reps ?? 0,
-        timestamp: DateTime.now(),
-      ));
+      _exercises[exerciseIndex].sets.add(
+        EditableSet(
+          weight: last?.weight ?? 0,
+          reps: last?.reps ?? 0,
+          timestamp: DateTime.now(),
+        ),
+      );
     });
     _markChanged();
   }
@@ -159,7 +164,10 @@ class _EditWorkoutSessionScreenState extends State<EditWorkoutSessionScreen> {
     }
     final withSets = _exercises.where((e) => e.sets.isNotEmpty).toList();
     if (withSets.isEmpty) {
-      _snack('Workout must have at least one exercise with sets', isError: true);
+      _snack(
+        'Workout must have at least one exercise with sets',
+        isError: true,
+      );
       return;
     }
 
@@ -238,32 +246,13 @@ class _EditWorkoutSessionScreenState extends State<EditWorkoutSessionScreen> {
       },
       child: Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(
-          backgroundColor: AppColors.surface,
-          title: const Text(
-            'Edit Workout',
-            style: TextStyle(color: AppColors.textPrimary),
-          ),
-          iconTheme: const IconThemeData(color: AppColors.textSoft),
+        appBar: RFAppBar(
+          title: 'Edit workout',
           actions: [
-            TextButton(
-              onPressed: _isSubmitting ? null : _save,
-              child: _isSubmitting
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.primary,
-                      ),
-                    )
-                  : const Text(
-                      'Save',
-                      style: TextStyle(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+            RFHeaderAction(
+              label: 'Save',
+              busy: _isSubmitting,
+              onPressed: _save,
             ),
           ],
         ),
@@ -276,8 +265,11 @@ class _EditWorkoutSessionScreenState extends State<EditWorkoutSessionScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _sectionLabel(icon: Icons.calendar_today_rounded,
-                      color: AppColors.primary, label: 'Date & Time'),
+                  _sectionLabel(
+                    icon: Icons.calendar_today_rounded,
+                    color: AppColors.primary,
+                    label: 'Date & Time',
+                  ),
                   const SizedBox(height: AppSpacing.md),
                   Row(
                     children: [
@@ -308,8 +300,11 @@ class _EditWorkoutSessionScreenState extends State<EditWorkoutSessionScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _sectionLabel(icon: Icons.timer_outlined,
-                      color: AppColors.secondary, label: 'Duration (minutes)'),
+                  _sectionLabel(
+                    icon: Icons.timer_outlined,
+                    color: AppColors.secondary,
+                    label: 'Duration (minutes)',
+                  ),
                   const SizedBox(height: AppSpacing.sm),
                   _StyledField(
                     controller: _durationCtrl,
@@ -319,8 +314,11 @@ class _EditWorkoutSessionScreenState extends State<EditWorkoutSessionScreen> {
                     onChanged: (_) => _markChanged(),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  _sectionLabel(icon: Icons.notes_rounded,
-                      color: AppColors.warning, label: 'Notes'),
+                  _sectionLabel(
+                    icon: Icons.notes_rounded,
+                    color: AppColors.warning,
+                    label: 'Notes',
+                  ),
                   const SizedBox(height: AppSpacing.sm),
                   _StyledField(
                     controller: _notesCtrl,
@@ -358,15 +356,22 @@ class _EditWorkoutSessionScreenState extends State<EditWorkoutSessionScreen> {
                 key: ValueKey('exercise_$i'),
                 exerciseName: ex?.name ?? 'Unknown Exercise',
                 editableLog: log,
-                onSetChanged: ({required int setIndex, required double weight, required int reps, required bool isDropset, List<DropsetEntry>? drops}) {
-                  setState(() {
-                    log.sets[setIndex].weight = weight;
-                    log.sets[setIndex].reps = reps;
-                    log.sets[setIndex].isDropset = isDropset;
-                    if (drops != null) log.sets[setIndex].drops = drops;
-                  });
-                  _markChanged();
-                },
+                onSetChanged:
+                    ({
+                      required int setIndex,
+                      required double weight,
+                      required int reps,
+                      required bool isDropset,
+                      List<DropsetEntry>? drops,
+                    }) {
+                      setState(() {
+                        log.sets[setIndex].weight = weight;
+                        log.sets[setIndex].reps = reps;
+                        log.sets[setIndex].isDropset = isDropset;
+                        if (drops != null) log.sets[setIndex].drops = drops;
+                      });
+                      _markChanged();
+                    },
                 onAddSet: () => _addSet(i),
                 onDeleteSet: (si) => _deleteSet(i, si),
                 onDeleteExercise: () => _deleteExercise(i),
@@ -387,7 +392,11 @@ class _EditWorkoutSessionScreenState extends State<EditWorkoutSessionScreen> {
     );
   }
 
-  Widget _sectionLabel({required IconData icon, required Color color, required String label}) {
+  Widget _sectionLabel({
+    required IconData icon,
+    required Color color,
+    required String label,
+  }) {
     return Row(
       children: [
         Icon(icon, size: 16, color: color),
@@ -455,7 +464,6 @@ class _TapField extends StatelessWidget {
                 color: AppColors.textMuted,
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
-                letterSpacing: 0.5,
               ),
             ),
             const SizedBox(height: 4),
@@ -510,6 +518,9 @@ class _StyledField extends StatelessWidget {
           hintText: hint,
           hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 14),
           border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          filled: false,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
             vertical: AppSpacing.sm + 2,

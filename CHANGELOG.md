@@ -4,6 +4,16 @@ User-facing changes. Follow [the changelog format](docs/changelog-format.md).
 
 ## [Unreleased]
 
+### Changes
+
+- Give every screen the same header, rounded buttons, grouped lists, dialogs and messages, so the app feels like one design.
+- Make violet text and icons brighter so they are easier to read on dark backgrounds.
+
+### Fixes
+
+- Fix the workout progress bar growing from the centre instead of the left.
+- Fix weights such as 80.0 being cut off in the weight card during a workout.
+
 ## [2.2.7]
 
 ### Features added

@@ -90,8 +90,8 @@ void main() {
       robot.expectVisible(TargetsTab);
 
       // Verify section headers
-      expect(find.text('ACTIVE'), findsOneWidget);
-      expect(find.text('COMPLETED'), findsOneWidget);
+      expect(find.text('Active'), findsOneWidget);
+      expect(find.text('Completed'), findsOneWidget);
 
       // Tap FAB to add new target
       final fab = find.byType(FloatingActionButton);
@@ -142,7 +142,7 @@ void main() {
       }
 
       // Tap buttons to build phases & weeks
-      final buttons = ['Add Phase', 'Add Week', 'Save Program'];
+      final buttons = ['Add phase', 'Add Week', 'Save Program'];
       for (final label in buttons) {
         final btn = find.text(label);
         if (btn.evaluate().isNotEmpty) {
