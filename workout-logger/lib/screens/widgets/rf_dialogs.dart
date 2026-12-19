@@ -1,6 +1,7 @@
 // rf_dialogs.dart — Reusable RepForge confirmation dialogs and floating toast notifications
 
 import 'package:material_ui/material_ui.dart';
+
 import '../../theme/app_theme.dart';
 import 'rf_widgets.dart';
 
@@ -31,8 +32,7 @@ extension RFSnackBarContext on BuildContext {
         icon = Icons.warning_amber_rounded;
         break;
       case RFSnackBarType.error:
-        // AppColors.error (#E05040) is only ~3.6:1 against light text; darkened locally so the brand red is unchanged elsewhere.
-        bgColor = const Color(0xFFB3251A);
+        bgColor = AppColors.errorStrong;
         fgColor = AppColors.textPrimary; // #F4F4F8 on #B3251A: ~6.0:1 ✓
         icon = Icons.error_outline_rounded;
         break;
@@ -50,8 +50,7 @@ extension RFSnackBarContext on BuildContext {
         behavior: SnackBarBehavior.floating,
         backgroundColor: bgColor,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          side: const BorderSide(color: AppColors.glassBorder),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
         content: Row(
           children: [
@@ -107,15 +106,11 @@ Future<T?> showRFActionSheet<T>(
 }) {
   return showModalBottomSheet<T>(
     context: context,
-    backgroundColor: AppColors.surface,
     barrierColor: Colors.black.withValues(alpha: 0.6),
     // Without this the sheet is capped at 9/16 of the viewport. Three actions
     // with descriptions already fill most of that, so at a large text scale
     // the bottom action would be clipped with no way to scroll to it.
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-    ),
     builder: (ctx) => SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
@@ -190,65 +185,62 @@ class _SheetChoice<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = action.isDanger ? AppColors.error : AppColors.textPrimary;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => Navigator.pop(ctx, action.value),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.md - 2,
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.glass2,
-          borderRadius: BorderRadius.circular(AppRadius.button),
-          border: Border.all(
-            color: action.isDanger
-                ? AppColors.error.withValues(alpha: 0.35)
-                : AppColors.glassBorder,
+    return Material(
+      color: action.isDanger
+          ? AppColors.error.withValues(alpha: 0.12)
+          : AppColors.glass2,
+      borderRadius: BorderRadius.circular(AppRadius.xl),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.pop(ctx, action.value),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.md - 2,
           ),
-        ),
-        child: Row(
-          children: [
-            if (action.icon != null) ...[
-              Icon(action.icon, size: 18, color: fg),
-              const SizedBox(width: AppSpacing.sm + 2),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    action.label,
-                    style: TextStyle(
-                      fontFamily: 'Geist',
-                      color: fg,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (action.description != null) ...[
-                    const SizedBox(height: 2),
+          child: Row(
+            children: [
+              if (action.icon != null) ...[
+                Icon(action.icon, size: 18, color: fg),
+                const SizedBox(width: AppSpacing.sm + 2),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     Text(
-                      action.description!,
-                      style: const TextStyle(
+                      action.label,
+                      style: TextStyle(
                         fontFamily: 'Geist',
-                        color: AppColors.textMuted,
-                        fontSize: 12,
+                        color: fg,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
+                    if (action.description != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        action.description!,
+                        style: const TextStyle(
+                          fontFamily: 'Geist',
+                          color: AppColors.textMuted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Displays a standardized glassmorphic confirm dialog.
+/// The one confirm dialog: a quiet cancel and a filled confirm.
 Future<bool?> showRFConfirmDialog(
   BuildContext context, {
   required String title,
@@ -260,52 +252,19 @@ Future<bool?> showRFConfirmDialog(
   return showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      backgroundColor: AppColors.cardHigh,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        side: const BorderSide(color: AppColors.glassBorder),
-      ),
-      title: Text(
-        title,
-        style: const TextStyle(
-          fontFamily: 'Geist',
-          color: AppColors.textPrimary,
-          fontWeight: FontWeight.w700,
-          fontSize: 18,
-        ),
-      ),
-      content: Text(
-        content,
-        style: const TextStyle(
-          fontFamily: 'Geist',
-          color: AppColors.textSoft,
-          fontSize: 14,
-        ),
-      ),
+      title: Text(title),
+      content: Text(content),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(
-            cancelText,
-            style: const TextStyle(
-              fontFamily: 'Geist',
-              color: AppColors.textMuted,
-            ),
-          ),
+          child: Text(cancelText),
         ),
-        TextButton(
+        FilledButton(
           onPressed: () => Navigator.of(ctx).pop(true),
-          style: TextButton.styleFrom(
-            foregroundColor: isDanger ? AppColors.error : AppColors.primary,
-          ),
-          child: Text(
-            confirmText,
-            style: TextStyle(
-              fontFamily: 'Geist',
-              fontWeight: FontWeight.w600,
-              color: isDanger ? AppColors.error : AppColors.primary,
-            ),
-          ),
+          style: isDanger
+              ? FilledButton.styleFrom(backgroundColor: AppColors.errorStrong)
+              : null,
+          child: Text(confirmText),
         ),
       ],
     ),

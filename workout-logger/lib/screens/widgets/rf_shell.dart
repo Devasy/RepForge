@@ -2,10 +2,12 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import '../../theme/app_theme.dart';
+import 'rf_group.dart';
 
 // ── RFIconButton ─────────────────────────────────────────────────────────────
-// The glass square icon button used in every screen header. One fill, one size.
+// The round tonal icon button used in every screen header. One fill, one size.
 class RFIconButton extends StatelessWidget {
   const RFIconButton({
     super.key,
@@ -18,7 +20,7 @@ class RFIconButton extends StatelessWidget {
 
   /// The painted box size for every header button. [RFScreenHeader]'s
   /// centred-title counterweight assumes each action is this wide.
-  static const double standardSize = 38;
+  static const double standardSize = 40;
 
   /// Material's minimum touch target. The painted box stays [size]; the
   /// gesture area is expanded to this when [size] is smaller.
@@ -56,7 +58,7 @@ class RFIconButton extends StatelessWidget {
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          customBorder: const CircleBorder(),
           onTap: enabled
               ? () {
                   HapticFeedback.lightImpact();
@@ -73,14 +75,13 @@ class RFIconButton extends StatelessWidget {
                 width: size,
                 height: size,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.glass2,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(color: AppColors.glassBorder),
+                decoration: const BoxDecoration(
+                  color: AppColors.glass3,
+                  shape: BoxShape.circle,
                 ),
                 child: Icon(
                   icon,
-                  size: 18,
+                  size: 20,
                   color: enabled
                       ? (color ?? AppColors.textSoft)
                       : AppColors.textFaint,
@@ -103,7 +104,6 @@ class RFGradientBadge extends StatelessWidget {
     required this.icon,
     this.size = standardSize,
     this.radius = AppRadius.md,
-    this.glow = 0.35,
   });
 
   /// Painted extent of a default-size badge. Exposed so callers laying out
@@ -113,7 +113,6 @@ class RFGradientBadge extends StatelessWidget {
   final IconData icon;
   final double size;
   final double radius;
-  final double glow;
 
   @override
   Widget build(BuildContext context) {
@@ -124,13 +123,6 @@ class RFGradientBadge extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: AppColors.primaryGradient,
         borderRadius: BorderRadius.circular(radius),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryGlow(glow),
-            blurRadius: size * 0.4,
-            spreadRadius: -size * 0.12,
-          ),
-        ],
       ),
       child: Icon(icon, color: Colors.white, size: size * 0.5),
     );
@@ -193,17 +185,20 @@ class RFScreenHeader extends StatelessWidget {
           : CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: centreTitle ? TextAlign.center : TextAlign.start,
-          style: const TextStyle(
-            fontFamily: 'Geist',
-            color: AppColors.textPrimary,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.3,
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: centreTitle ? TextAlign.center : TextAlign.start,
+            style: const TextStyle(
+              fontFamily: 'Geist',
+              color: AppColors.textPrimary,
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.3,
+            ),
           ),
         ),
         if (subtitle != null) ...[
@@ -216,7 +211,7 @@ class RFScreenHeader extends StatelessWidget {
             style: const TextStyle(
               fontFamily: 'Geist',
               color: AppColors.textMuted,
-              fontSize: 11,
+              fontSize: 12,
             ),
           ),
         ],
@@ -283,6 +278,80 @@ class RFScreenHeader extends StatelessWidget {
   }
 }
 
+// ── RFAppBar ─────────────────────────────────────────────────────────────────
+// [RFScreenHeader] for a Scaffold's appBar slot.
+class RFAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const RFAppBar({
+    super.key,
+    required this.title,
+    this.onBack,
+    this.leadingIcon = Icons.arrow_back_rounded,
+    this.leadingTooltip = 'Back',
+    this.actions = const [],
+    this.bottom,
+  });
+
+  final String title;
+
+  /// Defaults to popping the current route.
+  final VoidCallback? onBack;
+  final IconData leadingIcon;
+  final String leadingTooltip;
+  final List<Widget> actions;
+
+  /// A thin strip under the title row, e.g. an [RFProgressBar].
+  final Widget? bottom;
+
+  static const double _rowHeight =
+      RFIconButton.standardExtent + AppSpacing.sm * 2 + 1;
+  static const double _bottomHeight = AppSpacing.sm * 2;
+
+  @override
+  Size get preferredSize =>
+      Size.fromHeight(_rowHeight + (bottom == null ? 0 : _bottomHeight));
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: SystemUiOverlayStyle.light,
+    child: Material(
+      color: AppColors.background,
+      child: RFScreenHeader(
+        title: title,
+        onBack: onBack ?? () => Navigator.maybePop(context),
+        leadingIcon: leadingIcon,
+        leadingTooltip: leadingTooltip,
+        actions: actions,
+        bottom: bottom,
+      ),
+    ),
+  );
+}
+
+// ── RFHeaderAction ───────────────────────────────────────────────────────────
+// The one commit action a header may carry, e.g. Save.
+class RFHeaderAction extends StatelessWidget {
+  const RFHeaderAction({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.busy = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    onPressed: busy ? null : onPressed,
+    style: FilledButton.styleFrom(
+      minimumSize: const Size(64, RFIconButton.standardSize),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+    ),
+    child: busy ? const RFSpinner() : Text(label),
+  );
+}
+
 // ── RFBottomBar ──────────────────────────────────────────────────────────────
 // Sticky foot-of-screen action strip. Owns its safe-area inset; never add one.
 class RFBottomBar extends StatelessWidget {
@@ -313,7 +382,7 @@ class RFBottomBar extends StatelessWidget {
 }
 
 // ── RFLabel ──────────────────────────────────────────────────────────────────
-// The one uppercase micro-label: headings, captions and overlines share it.
+// The one section label: headings, captions and overlines share it.
 class RFLabel extends StatelessWidget {
   const RFLabel(this.text, {super.key, this.color, this.dim = false});
 
@@ -326,13 +395,12 @@ class RFLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      text.toUpperCase(),
+      text,
       style: TextStyle(
         fontFamily: 'Geist',
-        color: color ?? (dim ? AppColors.textFaint : AppColors.textMuted),
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.2,
+        color: color ?? (dim ? AppColors.textMuted : AppColors.textSoft),
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
       ),
     );
   }
@@ -369,10 +437,9 @@ class RFOptionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? AppColors.primary;
     final enabled = onTap != null;
     final fg = selected
-        ? c
+        ? color ?? AppColors.primarySoft
         : enabled
         ? AppColors.textSoft
         : AppColors.textFaint;
@@ -402,13 +469,10 @@ class RFOptionChip extends StatelessWidget {
             vertical: AppSpacing.sm + 1,
           ),
           decoration: BoxDecoration(
-            color: selected ? c.withValues(alpha: 0.16) : AppColors.glass2,
+            color: selected
+                ? color?.withValues(alpha: 0.18) ?? AppColors.primaryContainer
+                : AppColors.glass2,
             borderRadius: BorderRadius.circular(AppRadius.full),
-            border: Border.all(
-              color: selected
-                  ? c.withValues(alpha: 0.55)
-                  : AppColors.glassBorder,
-            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

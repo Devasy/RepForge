@@ -57,6 +57,6 @@ void main() {
     await tester.pumpWidget(_wrap(settings, gemini));
     await tester.pumpAndSettle();
 
-    expect(find.text('THINKING LEVEL'), findsNothing);
+    expect(find.text('Thinking level'), findsNothing);
   });
 }

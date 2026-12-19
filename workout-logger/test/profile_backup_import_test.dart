@@ -88,10 +88,10 @@ void main() {
         workoutProvider: workout,
       );
       settings.failRefresh = scenario == 'refresh-failure';
-      await tester.ensureVisible(find.text('Import Backup'));
-      await tester.tap(find.text('Import Backup'));
+      await tester.ensureVisible(find.text('Import backup'));
+      await tester.tap(find.text('Import backup'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Choose File'));
+      await tester.tap(find.text('Choose file'));
       await tester.pump();
       for (
         var attempt = 0;

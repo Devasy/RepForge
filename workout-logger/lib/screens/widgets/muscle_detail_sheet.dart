@@ -38,7 +38,10 @@ class MuscleDetailSheet extends StatelessWidget {
     final recovery = provider.getMuscleRecoveryScores()[muscleId];
     final name = MuscleGroups.names[muscleId] ?? muscleId;
     final color = AppColors.muscle(muscleId);
-    final exercises = provider.getMuscleExerciseBreakdown(muscleId, exposure:exposure);
+    final exercises = provider.getMuscleExerciseBreakdown(
+      muscleId,
+      exposure: exposure,
+    );
 
     Color recoveryColor = AppColors.textFaint;
     String recoveryLabel = '—';
@@ -86,15 +89,13 @@ class MuscleDetailSheet extends StatelessWidget {
                 width: 12,
                 height: 12,
                 margin: const EdgeInsets.only(right: AppSpacing.sm),
-                decoration: BoxDecoration(
-                  color: color,
-                  shape: BoxShape.circle,
-                ),
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),
               Expanded(
                 child: Text(
                   name,
-                  style: TextStyle(fontFamily: 'Geist', 
+                  style: TextStyle(
+                    fontFamily: 'Geist',
                     color: AppColors.textPrimary,
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
@@ -102,11 +103,16 @@ class MuscleDetailSheet extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: recoveryColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(AppRadius.full),
-                  border: Border.all(color: recoveryColor.withValues(alpha: 0.35)),
+                  border: Border.all(
+                    color: recoveryColor.withValues(alpha: 0.35),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -122,7 +128,8 @@ class MuscleDetailSheet extends StatelessWidget {
                     const SizedBox(width: 5),
                     Text(
                       recoveryLabel,
-                      style: TextStyle(fontFamily: 'GeistMono', 
+                      style: TextStyle(
+                        fontFamily: 'GeistMono',
                         color: recoveryColor,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -140,9 +147,10 @@ class MuscleDetailSheet extends StatelessWidget {
               recovery.isRecovered
                   ? 'Ready to train'
                   : recovery.isUnderRecovered
-                      ? 'Still fatigued — consider rest'
-                      : 'Recovering',
-              style: TextStyle(fontFamily: 'Geist', 
+                  ? 'Still fatigued — consider rest'
+                  : 'Recovering',
+              style: TextStyle(
+                fontFamily: 'Geist',
                 color: AppColors.textMuted,
                 fontSize: 12,
               ),
@@ -158,7 +166,8 @@ class MuscleDetailSheet extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
               child: Text(
                 'No sessions logged for this muscle this week.',
-                style: TextStyle(fontFamily: 'Geist', 
+                style: TextStyle(
+                  fontFamily: 'Geist',
                   color: AppColors.textMuted,
                   fontSize: 13,
                 ),
@@ -166,7 +175,9 @@ class MuscleDetailSheet extends StatelessWidget {
             )
           else
             ...exercises.map((ex) {
-              final displayVol = exposure ? ex.volume : settings.toDisplay(ex.volume);
+              final displayVol = exposure
+                  ? ex.volume
+                  : settings.toDisplay(ex.volume);
               final volStr = displayVol >= 1000
                   ? '${(displayVol / 1000).toStringAsFixed(1)}k'
                   : displayVol.toStringAsFixed(exposure ? 1 : 0);
@@ -205,7 +216,8 @@ class MuscleDetailSheet extends StatelessWidget {
                     Expanded(
                       child: Text(
                         ex.name,
-                        style: TextStyle(fontFamily: 'Geist', 
+                        style: TextStyle(
+                          fontFamily: 'Geist',
                           color: AppColors.textSoft,
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
@@ -214,7 +226,8 @@ class MuscleDetailSheet extends StatelessWidget {
                     ),
                     Text(
                       '$volStr ${exposure ? 'weighted sets' : settings.unitLabel}',
-                      style: TextStyle(fontFamily: 'GeistMono', 
+                      style: TextStyle(
+                        fontFamily: 'GeistMono',
                         color: AppColors.textPrimary,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -231,14 +244,14 @@ class MuscleDetailSheet extends StatelessWidget {
           _MuscleVolumeTrendChart(
             muscleId: muscleId,
             provider: provider,
-            exposure:exposure,
+            exposure: exposure,
           ),
 
           const SizedBox(height: AppSpacing.lg),
           _RecentMuscleSessionsSection(
             muscleId: muscleId,
             provider: provider,
-            exposure:exposure,
+            exposure: exposure,
           ),
 
           const SizedBox(height: AppSpacing.md),
@@ -246,7 +259,7 @@ class MuscleDetailSheet extends StatelessWidget {
             muscleId: muscleId,
             muscleName: name,
             provider: provider,
-            exposure:exposure,
+            exposure: exposure,
           ),
         ],
       ),
@@ -273,8 +286,12 @@ class _MuscleVolumeTrendChart extends StatelessWidget {
     final settings = context.watch<SettingsProvider>();
     return _VolumeTrendChartView(
       muscleId: muscleId,
-      series: provider.getMuscleWeeklyVolumeSeries(muscleId, weeks: 8, exposure:exposure),
-      toDisplay: exposure ? (value)=>value : settings.toDisplay,
+      series: provider.getMuscleWeeklyVolumeSeries(
+        muscleId,
+        weeks: 8,
+        exposure: exposure,
+      ),
+      toDisplay: exposure ? (value) => value : settings.toDisplay,
       unitLabel: exposure ? 'weighted sets' : settings.unitLabel,
     );
   }
@@ -302,14 +319,20 @@ class _VolumeTrendChartView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        RFSectionHeader(unitLabel == 'weighted sets' ? 'Exposure trend (8 wk)' : 'Volume trend (8 wk)', bottomPad: false),
+        RFSectionHeader(
+          unitLabel == 'weighted sets'
+              ? 'Exposure trend (8 wk)'
+              : 'Volume trend (8 wk)',
+          bottomPad: false,
+        ),
         const SizedBox(height: AppSpacing.sm),
         if (!hasData)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
             child: Text(
               'Not enough data yet.',
-              style: TextStyle(fontFamily: 'Geist', 
+              style: TextStyle(
+                fontFamily: 'Geist',
                 color: AppColors.textMuted,
                 fontSize: 13,
               ),
@@ -321,23 +344,36 @@ class _VolumeTrendChartView extends StatelessWidget {
             child: BarChart(
               BarChartData(
                 alignment: BarChartAlignment.spaceAround,
-                maxY: series.map((p) => toDisplay(p.volume)).fold(0.0, max) * 1.25,
+                maxY:
+                    series.map((p) => toDisplay(p.volume)).fold(0.0, max) *
+                    1.25,
                 barTouchData: BarTouchData(enabled: false),
                 titlesData: FlTitlesData(
                   show: true,
-                  leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  leftTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
                       getTitlesWidget: (value, meta) {
                         final i = value.toInt();
-                        if (i < 0 || i >= series.length) return const SizedBox.shrink();
-                        if (i != 0 && i != series.length - 1) return const SizedBox.shrink();
+                        if (i < 0 || i >= series.length) {
+                          return const SizedBox.shrink();
+                        }
+                        if (i != 0 && i != series.length - 1) {
+                          return const SizedBox.shrink();
+                        }
                         return Text(
                           DateFormat('MMM d').format(series[i].weekStart),
-                          style: TextStyle(fontFamily: 'GeistMono', 
+                          style: TextStyle(
+                            fontFamily: 'GeistMono',
                             color: AppColors.textFaint,
                             fontSize: 9,
                           ),
@@ -391,8 +427,11 @@ class _RecentMuscleSessionsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
     return _RecentSessionsView(
-      sessions: provider.getRecentMuscleSessionSummaries(muscleId,exposure:exposure),
-      toDisplay: exposure ? (value)=>value : settings.toDisplay,
+      sessions: provider.getRecentMuscleSessionSummaries(
+        muscleId,
+        exposure: exposure,
+      ),
+      toDisplay: exposure ? (value) => value : settings.toDisplay,
       unitLabel: exposure ? 'weighted sets' : settings.unitLabel,
     );
   }
@@ -406,7 +445,8 @@ class _RecentSessionsView extends StatelessWidget {
     required this.unitLabel,
   });
 
-  final List<({DateTime date, List<String> exerciseNames, double volume})> sessions;
+  final List<({DateTime date, List<String> exerciseNames, double volume})>
+  sessions;
   final double Function(double) toDisplay;
   final String unitLabel;
 
@@ -431,7 +471,8 @@ class _RecentSessionsView extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
             child: Text(
               'No sessions recorded for this muscle yet.',
-              style: TextStyle(fontFamily: 'Geist', 
+              style: TextStyle(
+                fontFamily: 'Geist',
                 color: AppColors.textMuted,
                 fontSize: 13,
               ),
@@ -442,7 +483,9 @@ class _RecentSessionsView extends StatelessWidget {
             final displayVol = toDisplay(s.volume);
             final volStr = displayVol >= 1000
                 ? '${(displayVol / 1000).toStringAsFixed(1)}k'
-                : displayVol.toStringAsFixed(unitLabel == 'weighted sets' ? 1 : 0);
+                : displayVol.toStringAsFixed(
+                    unitLabel == 'weighted sets' ? 1 : 0,
+                  );
             return Container(
               margin: const EdgeInsets.only(bottom: AppSpacing.sm),
               padding: const EdgeInsets.symmetric(
@@ -462,7 +505,8 @@ class _RecentSessionsView extends StatelessWidget {
                       children: [
                         Text(
                           _relativeDate(s.date),
-                          style: TextStyle(fontFamily: 'GeistMono', 
+                          style: TextStyle(
+                            fontFamily: 'GeistMono',
                             color: AppColors.textMuted,
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
@@ -471,7 +515,8 @@ class _RecentSessionsView extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           s.exerciseNames.join(' · '),
-                          style: TextStyle(fontFamily: 'Geist', 
+                          style: TextStyle(
+                            fontFamily: 'Geist',
                             color: AppColors.textSoft,
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
@@ -484,7 +529,8 @@ class _RecentSessionsView extends StatelessWidget {
                   ),
                   Text(
                     '$volStr $unitLabel',
-                    style: TextStyle(fontFamily: 'GeistMono', 
+                    style: TextStyle(
+                      fontFamily: 'GeistMono',
                       color: AppColors.textPrimary,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -502,80 +548,90 @@ class _RecentSessionsView extends StatelessWidget {
 // ── Widget previews ───────────────────────────────────────────────────────────
 
 Widget _previewScaffold(Widget child) => MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
-      home: Scaffold(
-        backgroundColor: AppColors.background,
-        body: Padding(
-          padding: const EdgeInsets.all(16),
-          child: child,
-        ),
-      ),
-    );
+  debugShowCheckedModeBanner: false,
+  theme: AppTheme.darkTheme,
+  home: Scaffold(
+    backgroundColor: AppColors.background,
+    body: Padding(padding: const EdgeInsets.all(16), child: child),
+  ),
+);
 
 List<({DateTime weekStart, double volume})> _stubSeries() {
   final now = DateTime.now();
   const vols = [1200.0, 1450.0, 980.0, 1600.0, 1750.0, 1400.0, 1900.0, 2100.0];
   return List.generate(
     8,
-    (i) => (
-      weekStart: now.subtract(Duration(days: (8 - i) * 7)),
-      volume: vols[i],
-    ),
+    (i) =>
+        (weekStart: now.subtract(Duration(days: (8 - i) * 7)), volume: vols[i]),
   );
 }
 
 List<({DateTime date, List<String> exerciseNames, double volume})>
-    _stubSessions() {
+_stubSessions() {
   final now = DateTime.now();
   return [
-    (date: now, exerciseNames: ['Bench Press', 'Incline Dumbbell Press'], volume: 4200),
-    (date: now.subtract(const Duration(days: 3)), exerciseNames: ['Cable Fly'], volume: 1800),
-    (date: now.subtract(const Duration(days: 7)), exerciseNames: ['Bench Press', 'Push-Up'], volume: 3900),
-    (date: now.subtract(const Duration(days: 14)), exerciseNames: ['Bench Press'], volume: 3600),
+    (
+      date: now,
+      exerciseNames: ['Bench Press', 'Incline Dumbbell Press'],
+      volume: 4200,
+    ),
+    (
+      date: now.subtract(const Duration(days: 3)),
+      exerciseNames: ['Cable Fly'],
+      volume: 1800,
+    ),
+    (
+      date: now.subtract(const Duration(days: 7)),
+      exerciseNames: ['Bench Press', 'Push-Up'],
+      volume: 3900,
+    ),
+    (
+      date: now.subtract(const Duration(days: 14)),
+      exerciseNames: ['Bench Press'],
+      volume: 3600,
+    ),
   ];
 }
 
 @Preview(name: 'Volume Trend – growing', group: 'MuscleDetailSheet')
 Widget previewVolumeTrend() => _previewScaffold(
-      _VolumeTrendChartView(
-        muscleId: 'chest',
-        series: _stubSeries(),
-        toDisplay: (v) => v,
-        unitLabel: 'kg',
-      ),
-    );
+  _VolumeTrendChartView(
+    muscleId: 'chest',
+    series: _stubSeries(),
+    toDisplay: (v) => v,
+    unitLabel: 'kg',
+  ),
+);
 
 @Preview(name: 'Volume Trend – empty', group: 'MuscleDetailSheet')
 Widget previewVolumeTrendEmpty() => _previewScaffold(
-      _VolumeTrendChartView(
-        muscleId: 'chest',
-        series: List.generate(
-          8,
-          (i) => (weekStart: DateTime.now().subtract(Duration(days: (8 - i) * 7)), volume: 0.0),
-        ),
-        toDisplay: (v) => v,
-        unitLabel: 'kg',
+  _VolumeTrendChartView(
+    muscleId: 'chest',
+    series: List.generate(
+      8,
+      (i) => (
+        weekStart: DateTime.now().subtract(Duration(days: (8 - i) * 7)),
+        volume: 0.0,
       ),
-    );
+    ),
+    toDisplay: (v) => v,
+    unitLabel: 'kg',
+  ),
+);
 
 @Preview(name: 'Recent Sessions – with data', group: 'MuscleDetailSheet')
 Widget previewRecentSessions() => _previewScaffold(
-      _RecentSessionsView(
-        sessions: _stubSessions(),
-        toDisplay: (v) => v,
-        unitLabel: 'kg',
-      ),
-    );
+  _RecentSessionsView(
+    sessions: _stubSessions(),
+    toDisplay: (v) => v,
+    unitLabel: 'kg',
+  ),
+);
 
 @Preview(name: 'Recent Sessions – empty', group: 'MuscleDetailSheet')
 Widget previewRecentSessionsEmpty() => _previewScaffold(
-      _RecentSessionsView(
-        sessions: const [],
-        toDisplay: (v) => v,
-        unitLabel: 'kg',
-      ),
-    );
+  _RecentSessionsView(sessions: const [], toDisplay: (v) => v, unitLabel: 'kg'),
+);
 
 // ── AI insight section ─────────────────────────────────────────────────────────
 
@@ -612,26 +668,42 @@ class _AiInsightSectionState extends State<_AiInsightSection> {
       provider.sessions,
       exerciseMap,
     );
-    final exercises = provider.getMuscleExerciseBreakdown(widget.muscleId,exposure:widget.exposure);
+    final exercises = provider.getMuscleExerciseBreakdown(
+      widget.muscleId,
+      exposure: widget.exposure,
+    );
     final recoveryScore = recovery[widget.muscleId];
 
     final contextText = StringBuffer()
       ..writeln('Muscle: ${widget.muscleName}')
       ..writeln(
-          'Recovery: ${recoveryScore != null ? "${recoveryScore.recoveryPercent}% (${recoveryScore.isRecovered ? "ready" : recoveryScore.isUnderRecovered ? "fatigued" : "recovering"})" : "no data"}')
+        'Recovery: ${recoveryScore != null ? "${recoveryScore.recoveryPercent}% (${recoveryScore.isRecovered
+                  ? "ready"
+                  : recoveryScore.isUnderRecovered
+                  ? "fatigued"
+                  : "recovering"})" : "no data"}',
+      )
       ..writeln('Weekly contributing exercises:');
     for (final ex in exercises) {
       final vol = widget.exposure ? ex.volume : settings.toDisplay(ex.volume);
       contextText.writeln(
-          '  ${ex.name}: ${vol.toStringAsFixed(1)} ${widget.exposure ? 'weighted sets (not kilograms)' : settings.unitLabel}');
+        '  ${ex.name}: ${vol.toStringAsFixed(1)} ${widget.exposure ? 'weighted sets (not kilograms)' : settings.unitLabel}',
+      );
     }
 
     const system =
         'You are an expert personal trainer. Give a specific, actionable 2–3 sentence insight about this muscle group — cover training readiness, volume, and one practical tip. Be concise and direct.';
 
-    final insight =
-        await gemini.generateInsight(system, contextText.toString());
-    if (mounted) setState(() { _insight = insight; _loading = false; });
+    final insight = await gemini.generateInsight(
+      system,
+      contextText.toString(),
+    );
+    if (mounted) {
+      setState(() {
+        _insight = insight;
+        _loading = false;
+      });
+    }
   }
 
   void _openCoach(BuildContext context) {
@@ -640,9 +712,7 @@ class _AiInsightSectionState extends State<_AiInsightSection> {
         'What should I focus on in my next session?';
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => AiCoachScreen(seedPrompt: seed),
-      ),
+      MaterialPageRoute(builder: (_) => AiCoachScreen(seedPrompt: seed)),
     );
   }
 
@@ -686,20 +756,25 @@ class _AiInsightSectionState extends State<_AiInsightSection> {
               color: AppColors.primary.withValues(alpha: 0.07),
               borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(
-                  color: AppColors.primary.withValues(alpha: 0.25)),
+                color: AppColors.primary.withValues(alpha: 0.25),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.auto_awesome_rounded,
-                        size: 13, color: AppColors.primary),
+                    const Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 13,
+                      color: AppColors.primarySoft,
+                    ),
                     const SizedBox(width: 5),
                     Text(
                       'AI Insight',
-                      style: TextStyle(fontFamily: 'Geist', 
-                        color: AppColors.primary,
+                      style: TextStyle(
+                        fontFamily: 'Geist',
+                        color: AppColors.primarySoft,
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.4,
@@ -710,7 +785,8 @@ class _AiInsightSectionState extends State<_AiInsightSection> {
                 const SizedBox(height: 6),
                 Text(
                   _insight!,
-                  style: TextStyle(fontFamily: 'Geist', 
+                  style: TextStyle(
+                    fontFamily: 'Geist',
                     color: AppColors.textSoft,
                     fontSize: 13,
                     height: 1.5,
@@ -721,7 +797,8 @@ class _AiInsightSectionState extends State<_AiInsightSection> {
                   onTap: () => _openCoach(context),
                   child: Text(
                     'Continue in Coach →',
-                    style: TextStyle(fontFamily: 'Geist', 
+                    style: TextStyle(
+                      fontFamily: 'Geist',
                       color: AppColors.secondary,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,

@@ -26,6 +26,8 @@ import 'widgets/floating_nav_bar.dart';
 import 'widgets/sparkline_painter.dart';
 import 'widgets/activity_heatmap.dart';
 import 'widgets/body_heatmap.dart';
+import 'widgets/rf_shell.dart';
+import 'widgets/rf_group.dart';
 
 // ── HomeScreen ────────────────────────────────────────────────────────────────
 
@@ -40,9 +42,9 @@ class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
 
   static const _navItems = [
-    FloatingNavItem(icon: Icons.home_rounded,      label: 'Home'),
-    FloatingNavItem(icon: Icons.layers_rounded,    label: 'Training'),
-    FloatingNavItem(icon: Icons.history_rounded,   label: 'History'),
+    FloatingNavItem(icon: Icons.home_rounded, label: 'Home'),
+    FloatingNavItem(icon: Icons.layers_rounded, label: 'Training'),
+    FloatingNavItem(icon: Icons.history_rounded, label: 'History'),
     FloatingNavItem(icon: Icons.bar_chart_rounded, label: 'Stats'),
   ];
 
@@ -92,12 +94,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _resumeWorkout(BuildContext context) {
-    Navigator.push(context, _slide(const WorkoutFlowScreen(isQuickStart: true)));
+    Navigator.push(
+      context,
+      _slide(const WorkoutFlowScreen(isQuickStart: true)),
+    );
   }
 
   Future<void> _startQuickWorkout(BuildContext context) async {
     final provider = context.read<WorkoutProvider>();
-    StartWorkoutConflictAction conflictAction = StartWorkoutConflictAction.cancel;
+    StartWorkoutConflictAction conflictAction =
+        StartWorkoutConflictAction.cancel;
 
     final started = await provider.startWorkoutSafely(
       exerciseIds: const <String>[],
@@ -110,13 +116,20 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!context.mounted) return;
     if (started || conflictAction == StartWorkoutConflictAction.resume) {
       HapticFeedback.mediumImpact();
-      Navigator.push(context, _slide(const WorkoutFlowScreen(isQuickStart: true)));
+      Navigator.push(
+        context,
+        _slide(const WorkoutFlowScreen(isQuickStart: true)),
+      );
     }
   }
 
-  Future<void> startRoutineWorkout(BuildContext context, Routine routine) async {
+  Future<void> startRoutineWorkout(
+    BuildContext context,
+    Routine routine,
+  ) async {
     final provider = context.read<WorkoutProvider>();
-    StartWorkoutConflictAction conflictAction = StartWorkoutConflictAction.cancel;
+    StartWorkoutConflictAction conflictAction =
+        StartWorkoutConflictAction.cancel;
 
     final started = await provider.startWorkoutSafely(
       routine: routine,
@@ -137,10 +150,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final provider = context.read<WorkoutProvider>();
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-      ),
       builder: (sheetCtx) => _RoutineSelectorSheet(
         routines: provider.routines,
         onSelect: (r) {
@@ -216,7 +225,11 @@ class _DashboardTab extends StatelessWidget {
                             children: [
                               _buildHeader(context, homeState),
                               const SizedBox(height: 24),
-                              _buildStreakHero(context: context, provider: provider, homeState: homeState),
+                              _buildStreakHero(
+                                context: context,
+                                provider: provider,
+                                homeState: homeState,
+                              ),
                               const SizedBox(height: 16),
                               const ReadinessCard(),
                               const SleepHrCard(),
@@ -229,7 +242,11 @@ class _DashboardTab extends StatelessWidget {
                               const SizedBox(height: 16),
                               const _WeeklyInsightsCard(),
                               const SizedBox(height: 16),
-                              _buildRecentWorkouts(context: context, provider: provider, homeState: homeState),
+                              _buildRecentWorkouts(
+                                context: context,
+                                provider: provider,
+                                homeState: homeState,
+                              ),
                               const SizedBox(height: 100),
                             ],
                           ),
@@ -248,7 +265,7 @@ class _DashboardTab extends StatelessWidget {
 
   Widget _buildHeader(BuildContext context, _HomeScreenState? homeState) {
     final now = DateTime.now();
-    final dateStr = DateFormat('EEEE · MMM d').format(now);
+    final dateStr = DateFormat('EEEE, MMM d').format(now);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -257,8 +274,9 @@ class _DashboardTab extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              dateStr.toUpperCase(),
-              style: TextStyle(fontFamily: 'Geist', 
+              dateStr,
+              style: TextStyle(
+                fontFamily: 'Geist',
                 fontSize: 12,
                 color: AppColors.textMuted,
                 fontWeight: FontWeight.w500,
@@ -268,7 +286,8 @@ class _DashboardTab extends StatelessWidget {
             const SizedBox(height: 4),
             RichText(
               text: TextSpan(
-                style: TextStyle(fontFamily: 'Geist', 
+                style: TextStyle(
+                  fontFamily: 'Geist',
                   fontSize: 28,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
@@ -278,7 +297,8 @@ class _DashboardTab extends StatelessWidget {
                 children: [
                   TextSpan(text: '${_greeting()}\n'),
                   TextSpan(
-                    text: '${context.watch<SettingsProvider>().userName ?? 'You'}.',
+                    text:
+                        '${context.watch<SettingsProvider>().userName ?? 'You'}.',
                     style: const TextStyle(color: AppColors.textMuted),
                   ),
                 ],
@@ -288,55 +308,22 @@ class _DashboardTab extends StatelessWidget {
         ),
         Row(
           children: [
-            GestureDetector(
+            RFIconButton(
+              icon: Icons.auto_awesome_rounded,
+              tooltip: 'Open Coach',
+              color: AppColors.primarySoft,
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const AiCoachScreen()),
               ),
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  gradient: const LinearGradient(
-                    colors: [AppColors.primary, Color(0xFF5B21B6)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primaryGlow(0.35),
-                      blurRadius: 12,
-                      spreadRadius: -3,
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.auto_awesome_rounded,
-                  size: 18,
-                  color: Colors.white,
-                ),
-              ),
             ),
             const SizedBox(width: 8),
-            GestureDetector(
+            RFIconButton(
+              icon: Icons.person_outline_rounded,
+              tooltip: 'Open profile',
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const ProfileScreen()),
-              ),
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  color: AppColors.glass2,
-                  border: Border.all(color: AppColors.glassBorder),
-                ),
-                child: const Icon(
-                  Icons.person_outline_rounded,
-                  size: 18,
-                  color: AppColors.textSoft,
-                ),
               ),
             ),
           ],
@@ -356,10 +343,12 @@ class _DashboardTab extends StatelessWidget {
     final today = DateTime.now();
     for (int i = 0; i < 60; i++) {
       final d = today.subtract(Duration(days: i));
-      final hasWorkout = sessions.any((s) =>
-          s.date.year == d.year &&
-          s.date.month == d.month &&
-          s.date.day == d.day);
+      final hasWorkout = sessions.any(
+        (s) =>
+            s.date.year == d.year &&
+            s.date.month == d.month &&
+            s.date.day == d.day,
+      );
       if (hasWorkout) {
         streak++;
       } else if (i > 0) {
@@ -372,10 +361,12 @@ class _DashboardTab extends StatelessWidget {
     final weekStart = today.subtract(Duration(days: today.weekday - 1));
     final hasWorkoutDays = List.generate(7, (i) {
       final d = weekStart.add(Duration(days: i));
-      return sessions.any((s) =>
-          s.date.year == d.year &&
-          s.date.month == d.month &&
-          s.date.day == d.day);
+      return sessions.any(
+        (s) =>
+            s.date.year == d.year &&
+            s.date.month == d.month &&
+            s.date.day == d.day,
+      );
     });
     final todayWeekday = today.weekday - 1; // 0=Mon
 
@@ -421,16 +412,16 @@ class _DashboardTab extends StatelessWidget {
                             const Icon(
                               Icons.local_fire_department_rounded,
                               size: 14,
-                              color: AppColors.primary,
+                              color: AppColors.primarySoft,
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              'STREAK',
-                              style: TextStyle(fontFamily: 'Geist', 
+                              'Streak',
+                              style: TextStyle(
+                                fontFamily: 'Geist',
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
-                                letterSpacing: 0.5,
+                                color: AppColors.primarySoft,
                               ),
                             ),
                           ],
@@ -442,7 +433,8 @@ class _DashboardTab extends StatelessWidget {
                           children: [
                             Text(
                               '$streak',
-                              style: TextStyle(fontFamily: 'GeistMono', 
+                              style: TextStyle(
+                                fontFamily: 'GeistMono',
                                 fontSize: 56,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textPrimary,
@@ -453,7 +445,8 @@ class _DashboardTab extends StatelessWidget {
                             const SizedBox(width: 6),
                             Text(
                               'days',
-                              style: TextStyle(fontFamily: 'Geist', 
+                              style: TextStyle(
+                                fontFamily: 'Geist',
                                 fontSize: 16,
                                 color: AppColors.textMuted,
                                 fontWeight: FontWeight.w500,
@@ -466,7 +459,8 @@ class _DashboardTab extends StatelessWidget {
                           streak == 0
                               ? 'Start your streak today'
                               : 'Keep it going — you\'re on a roll',
-                          style: TextStyle(fontFamily: 'Geist', 
+                          style: TextStyle(
+                            fontFamily: 'Geist',
                             fontSize: 13,
                             color: AppColors.textMuted,
                           ),
@@ -475,49 +469,22 @@ class _DashboardTab extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  GestureDetector(
-                    onTap: isActive
+                  FilledButton.icon(
+                    onPressed: isActive
                         ? () => homeState?._resumeWorkout(context)
                         : () => homeState?._showRoutineSelector(context),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: isActive ? AppColors.warning : AppColors.primary,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.18),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: (isActive ? AppColors.warning : AppColors.primary)
-                                .withValues(alpha: 0.35),
-                            blurRadius: 16,
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isActive
-                                ? Icons.play_arrow_rounded
-                                : Icons.flash_on_rounded,
-                            size: 12,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            isActive ? 'Resume' : 'Start',
-                            style: TextStyle(fontFamily: 'Geist', 
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
+                    style: isActive
+                        ? FilledButton.styleFrom(
+                            backgroundColor: AppColors.warning,
+                            foregroundColor: AppColors.background,
+                          )
+                        : null,
+                    icon: Icon(
+                      isActive
+                          ? Icons.play_arrow_rounded
+                          : Icons.flash_on_rounded,
                     ),
+                    label: Text(isActive ? 'Resume' : 'Start'),
                   ),
                 ],
               ),
@@ -535,7 +502,8 @@ class _DashboardTab extends StatelessWidget {
                         children: [
                           Text(
                             weekDays[i],
-                            style: TextStyle(fontFamily: 'Geist', 
+                            style: TextStyle(
+                              fontFamily: 'Geist',
                               fontSize: 10,
                               color: AppColors.textFaint,
                               fontWeight: FontWeight.w500,
@@ -550,24 +518,15 @@ class _DashboardTab extends StatelessWidget {
                               color: done
                                   ? AppColors.primary
                                   : isToday
-                                      ? AppColors.primary.withValues(alpha: 0.3)
-                                      : isFuture
-                                          ? const Color(0x00000000)
-                                          : const Color(0x0FFFFFFF),
+                                  ? AppColors.primary.withValues(alpha: 0.3)
+                                  : isFuture
+                                  ? const Color(0x00000000)
+                                  : const Color(0x0FFFFFFF),
                               border: isToday
                                   ? Border.all(
                                       color: AppColors.primary,
                                       width: 1,
                                     )
-                                  : null,
-                              boxShadow: done
-                                  ? [
-                                      BoxShadow(
-                                        color: AppColors.primary
-                                            .withValues(alpha: 0.4),
-                                        blurRadius: 6,
-                                      ),
-                                    ]
                                   : null,
                             ),
                           ),
@@ -597,40 +556,66 @@ class _DashboardTab extends StatelessWidget {
     final settings = context.read<SettingsProvider>();
     final timed = provider.prefersTimedWork;
     final weekVol = weekSessions.fold<double>(0, (s, e) => s + e.totalVolume);
-    final displayVol = timed ? weekSessions.fold<int>(0, (sum, session) => sum + session.timedWorkSeconds) / 60.0
+    final displayVol = timed
+        ? weekSessions.fold<int>(
+                0,
+                (sum, session) => sum + session.timedWorkSeconds,
+              ) /
+              60.0
         : settings.toDisplay(weekVol);
-    final weekSets =
-        weekSessions.fold<int>(0, (s, e) => s + e.exercises.fold(0, (a, ex) => a + ex.sets.length));
+    final weekSets = weekSessions.fold<int>(
+      0,
+      (s, e) => s + e.exercises.fold(0, (a, ex) => a + ex.sets.length),
+    );
     final avgDuration = sessions.isEmpty
         ? 0
         : sessions.take(7).fold<int>(0, (s, e) => s + e.duration) ~/
-            sessions.take(7).length;
+              sessions.take(7).length;
 
     // Sparkline data (last 7 weeks), anchored to midnight boundaries
     List<double> weeklyWorkouts = List.generate(7, (i) {
-      final wStart = today.subtract(Duration(days: (6 - i) * 7 + today.weekday - 1));
-      final wEnd = wStart.add(const Duration(days: 7));
-      return sessions.where((s) => !s.date.isBefore(wStart) && s.date.isBefore(wEnd)).length.toDouble();
-    });
-    List<double> weeklyVolumes = List.generate(7, (i) {
-      final wStart = today.subtract(Duration(days: (6 - i) * 7 + today.weekday - 1));
-      final wEnd = wStart.add(const Duration(days: 7));
-      final rawVol = sessions
-          .where((s) => !s.date.isBefore(wStart) && s.date.isBefore(wEnd))
-          .fold<double>(0, (s, e) => s + (timed ? e.timedWorkSeconds / 60.0 : e.totalVolume));
-      return timed ? rawVol : settings.toDisplay(rawVol);
-    });
-    List<double> weeklySets = List.generate(7, (i) {
-      final wStart = today.subtract(Duration(days: (6 - i) * 7 + today.weekday - 1));
+      final wStart = today.subtract(
+        Duration(days: (6 - i) * 7 + today.weekday - 1),
+      );
       final wEnd = wStart.add(const Duration(days: 7));
       return sessions
           .where((s) => !s.date.isBefore(wStart) && s.date.isBefore(wEnd))
-          .fold<double>(0, (s, e) => s + e.exercises.fold(0, (a, ex) => a + ex.sets.length));
+          .length
+          .toDouble();
+    });
+    List<double> weeklyVolumes = List.generate(7, (i) {
+      final wStart = today.subtract(
+        Duration(days: (6 - i) * 7 + today.weekday - 1),
+      );
+      final wEnd = wStart.add(const Duration(days: 7));
+      final rawVol = sessions
+          .where((s) => !s.date.isBefore(wStart) && s.date.isBefore(wEnd))
+          .fold<double>(
+            0,
+            (s, e) => s + (timed ? e.timedWorkSeconds / 60.0 : e.totalVolume),
+          );
+      return timed ? rawVol : settings.toDisplay(rawVol);
+    });
+    List<double> weeklySets = List.generate(7, (i) {
+      final wStart = today.subtract(
+        Duration(days: (6 - i) * 7 + today.weekday - 1),
+      );
+      final wEnd = wStart.add(const Duration(days: 7));
+      return sessions
+          .where((s) => !s.date.isBefore(wStart) && s.date.isBefore(wEnd))
+          .fold<double>(
+            0,
+            (s, e) => s + e.exercises.fold(0, (a, ex) => a + ex.sets.length),
+          );
     });
     List<double> weeklyAvgDurations = List.generate(7, (i) {
-      final wStart = today.subtract(Duration(days: (6 - i) * 7 + today.weekday - 1));
+      final wStart = today.subtract(
+        Duration(days: (6 - i) * 7 + today.weekday - 1),
+      );
       final wEnd = wStart.add(const Duration(days: 7));
-      final ws = sessions.where((s) => !s.date.isBefore(wStart) && s.date.isBefore(wEnd)).toList();
+      final ws = sessions
+          .where((s) => !s.date.isBefore(wStart) && s.date.isBefore(wEnd))
+          .toList();
       if (ws.isEmpty) return 0;
       return ws.fold<double>(0, (s, e) => s + e.duration) / ws.length;
     });
@@ -701,7 +686,8 @@ class _DashboardTab extends StatelessWidget {
             children: [
               Text(
                 'Activity',
-                style: TextStyle(fontFamily: 'Geist', 
+                style: TextStyle(
+                  fontFamily: 'Geist',
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
@@ -709,7 +695,8 @@ class _DashboardTab extends StatelessWidget {
               ),
               Text(
                 'Last 14 weeks',
-                style: TextStyle(fontFamily: 'Geist', 
+                style: TextStyle(
+                  fontFamily: 'Geist',
                   fontSize: 11,
                   color: AppColors.textMuted,
                 ),
@@ -723,23 +710,30 @@ class _DashboardTab extends StatelessWidget {
     );
   }
 
-  Widget _buildMuscleVolumeCard(BuildContext context, WorkoutProvider provider) {
+  Widget _buildMuscleVolumeCard(
+    BuildContext context,
+    WorkoutProvider provider,
+  ) {
     final settings = Provider.of<SettingsProvider>(context, listen: false);
     final now = DateTime.now();
     final weekStart = WorkoutProvider.weekStartFor(now);
     final exposure = provider.hasUnknownLoadsSince(weekStart, asOf: now);
     final muscleVols = exposure
         ? provider.getMuscleTrainingExposure(since: weekStart, asOf: now)
-        : provider.getWeeklyVolumeByMuscle(asOf: now)
-            .map((id, volume) => MapEntry(id, settings.toDisplay(volume)));
+        : provider
+              .getWeeklyVolumeByMuscle(asOf: now)
+              .map((id, volume) => MapEntry(id, settings.toDisplay(volume)));
 
-    final maxVol = muscleVols.values.isEmpty ? 1.0 : muscleVols.values.reduce((a, b) => a > b ? a : b);
+    final maxVol = muscleVols.values.isEmpty
+        ? 1.0
+        : muscleVols.values.reduce((a, b) => a > b ? a : b);
     final muscleList = muscleVols.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final topMuscles = muscleList.take(5).toList();
 
     final normalizedVols = {
-      if(maxVol>0) for (final e in muscleVols.entries) e.key: e.value / maxVol
+      if (maxVol > 0)
+        for (final e in muscleVols.entries) e.key: e.value / maxVol,
     };
 
     return GlassCard(
@@ -752,7 +746,8 @@ class _DashboardTab extends StatelessWidget {
             children: [
               Text(
                 exposure ? 'Weekly muscle exposure' : 'Weekly muscle volume',
-                style: TextStyle(fontFamily: 'Geist', 
+                style: TextStyle(
+                  fontFamily: 'Geist',
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
@@ -760,7 +755,8 @@ class _DashboardTab extends StatelessWidget {
               ),
               Text(
                 exposure ? 'weighted sets' : settings.unitLabel,
-                style: TextStyle(fontFamily: 'Geist', 
+                style: TextStyle(
+                  fontFamily: 'Geist',
                   fontSize: 11,
                   color: AppColors.textMuted,
                 ),
@@ -780,7 +776,8 @@ class _DashboardTab extends StatelessWidget {
                       ? [
                           Text(
                             'No training logged this week',
-                            style: TextStyle(fontFamily: 'Geist', 
+                            style: TextStyle(
+                              fontFamily: 'Geist',
                               fontSize: 12,
                               color: AppColors.textMuted,
                             ),
@@ -798,18 +795,21 @@ class _DashboardTab extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
                                       _capitalize(e.key.replaceAll('_', ' ')),
-                                      style: TextStyle(fontFamily: 'Geist', 
+                                      style: TextStyle(
+                                        fontFamily: 'Geist',
                                         fontSize: 11,
                                         color: AppColors.textSoft,
                                       ),
                                     ),
                                     Text(
                                       volStr,
-                                      style: TextStyle(fontFamily: 'GeistMono', 
+                                      style: TextStyle(
+                                        fontFamily: 'GeistMono',
                                         fontSize: 11,
                                         color: AppColors.textMuted,
                                       ),
@@ -830,12 +830,6 @@ class _DashboardTab extends StatelessWidget {
                                       decoration: BoxDecoration(
                                         borderRadius: BorderRadius.circular(2),
                                         color: color,
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: color.withValues(alpha: 0.4),
-                                            blurRadius: 4,
-                                          ),
-                                        ],
                                       ),
                                     ),
                                   ),
@@ -870,7 +864,8 @@ class _DashboardTab extends StatelessWidget {
             children: [
               Text(
                 'Recent workouts',
-                style: TextStyle(fontFamily: 'Geist', 
+                style: TextStyle(
+                  fontFamily: 'Geist',
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
@@ -880,9 +875,10 @@ class _DashboardTab extends StatelessWidget {
                 onTap: () => homeState?.switchTab(2),
                 child: Text(
                   'See all',
-                  style: TextStyle(fontFamily: 'Geist', 
+                  style: TextStyle(
+                    fontFamily: 'Geist',
                     fontSize: 12,
-                    color: AppColors.primary,
+                    color: AppColors.primarySoft,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -896,7 +892,8 @@ class _DashboardTab extends StatelessWidget {
             child: Center(
               child: Text(
                 'No workouts yet — start one!',
-                style: TextStyle(fontFamily: 'Geist', 
+                style: TextStyle(
+                  fontFamily: 'Geist',
                   fontSize: 13,
                   color: AppColors.textMuted,
                 ),
@@ -911,7 +908,10 @@ class _DashboardTab extends StatelessWidget {
                 ? '${(displayVol / 1000).toStringAsFixed(1)}k'
                 : displayVol.toStringAsFixed(0);
             final exCount = s.exercises.length;
-            final setCount = s.exercises.fold<int>(0, (a, e) => a + e.sets.length);
+            final setCount = s.exercises.fold<int>(
+              0,
+              (a, e) => a + e.sets.length,
+            );
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: GlassCard(
@@ -924,12 +924,6 @@ class _DashboardTab extends StatelessWidget {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(2),
                         color: AppColors.primary,
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.4),
-                            blurRadius: 6,
-                          ),
-                        ],
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -939,9 +933,17 @@ class _DashboardTab extends StatelessWidget {
                         children: [
                           Text(
                             s.routineId != null
-                                ? (provider.routines.cast<Routine?>().firstWhere((r) => r?.id == s.routineId, orElse: () => null)?.name ?? 'Workout')
+                                ? (provider.routines
+                                          .cast<Routine?>()
+                                          .firstWhere(
+                                            (r) => r?.id == s.routineId,
+                                            orElse: () => null,
+                                          )
+                                          ?.name ??
+                                      'Workout')
                                 : 'Quick Workout',
-                            style: TextStyle(fontFamily: 'Geist', 
+                            style: TextStyle(
+                              fontFamily: 'Geist',
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
@@ -950,7 +952,8 @@ class _DashboardTab extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             '$dateStr · $exCount exercises · $setCount sets',
-                            style: TextStyle(fontFamily: 'Geist', 
+                            style: TextStyle(
+                              fontFamily: 'Geist',
                               fontSize: 11,
                               color: AppColors.textMuted,
                             ),
@@ -963,7 +966,8 @@ class _DashboardTab extends StatelessWidget {
                       children: [
                         Text(
                           volStr,
-                          style: TextStyle(fontFamily: 'GeistMono', 
+                          style: TextStyle(
+                            fontFamily: 'GeistMono',
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                             color: AppColors.secondary,
@@ -971,7 +975,8 @@ class _DashboardTab extends StatelessWidget {
                         ),
                         Text(
                           '${settings.unitLabel} vol',
-                          style: TextStyle(fontFamily: 'Geist', 
+                          style: TextStyle(
+                            fontFamily: 'Geist',
                             fontSize: 10,
                             color: AppColors.textFaint,
                           ),
@@ -1035,7 +1040,8 @@ class _StatCard extends StatelessWidget {
             children: [
               Text(
                 item.label,
-                style: TextStyle(fontFamily: 'Geist', 
+                style: TextStyle(
+                  fontFamily: 'Geist',
                   fontSize: 11,
                   color: AppColors.textMuted,
                   fontWeight: FontWeight.w500,
@@ -1055,7 +1061,8 @@ class _StatCard extends StatelessWidget {
             children: [
               Text(
                 item.value,
-                style: TextStyle(fontFamily: 'GeistMono', 
+                style: TextStyle(
+                  fontFamily: 'GeistMono',
                   fontSize: 26,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
@@ -1064,7 +1071,8 @@ class _StatCard extends StatelessWidget {
               ),
               Text(
                 item.unit,
-                style: TextStyle(fontFamily: 'Geist', 
+                style: TextStyle(
+                  fontFamily: 'Geist',
                   fontSize: 11,
                   color: AppColors.textMuted,
                   fontWeight: FontWeight.w400,
@@ -1091,6 +1099,11 @@ class _RoutineSelectorSheet extends StatelessWidget {
   final void Function(Routine) onSelect;
   final VoidCallback onQuickStart;
 
+  static const _play = Icon(
+    Icons.play_arrow_rounded,
+    color: AppColors.primarySoft,
+  );
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -1107,76 +1120,32 @@ class _RoutineSelectorSheet extends StatelessWidget {
         ),
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-          child: RFSectionHeader('Select Routine'),
+          child: RFSectionHeader('Select routine'),
         ),
         Flexible(
           child: ListView(
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             children: [
-              ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
+              RFGroup(
+                children: [
+                  RFListRow(
+                    icon: Icons.flash_on_rounded,
+                    title: 'Quick Start',
+                    subtitle: 'Empty workout, no routine',
+                    trailing: _play,
+                    onTap: onQuickStart,
                   ),
-                  child: const Icon(
-                    Icons.flash_on_rounded,
-                    color: AppColors.primary,
-                    size: 20,
-                  ),
-                ),
-                title: Text(
-                  'Quick Start',
-                  style: TextStyle(fontFamily: 'Geist', 
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                subtitle: Text(
-                  'Empty workout, no routine',
-                  style: TextStyle(fontFamily: 'Geist', color: AppColors.textMuted),
-                ),
-                trailing: const Icon(Icons.play_arrow_rounded, color: AppColors.primary),
-                onTap: onQuickStart,
+                  for (final r in routines)
+                    RFListRow(
+                      icon: Icons.fitness_center_rounded,
+                      title: r.name,
+                      subtitle: '${r.exerciseIds.length} exercises',
+                      trailing: _play,
+                      onTap: () => onSelect(r),
+                    ),
+                ],
               ),
-              ...routines.map((r) => ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                  ),
-                  child: const Icon(
-                    Icons.fitness_center_rounded,
-                    color: AppColors.primary,
-                    size: 20,
-                  ),
-                ),
-                title: Text(
-                  r.name,
-                  style: TextStyle(fontFamily: 'Geist', 
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                subtitle: Text(
-                  '${r.exerciseIds.length} exercises',
-                  style: TextStyle(fontFamily: 'Geist', color: AppColors.textMuted),
-                ),
-                trailing: const Icon(
-                  Icons.play_arrow_rounded,
-                  color: AppColors.primary,
-                ),
-                onTap: () => onSelect(r),
-              )),
             ],
           ),
         ),
@@ -1219,11 +1188,16 @@ class _WeeklyInsightsCardState extends State<_WeeklyInsightsCard> {
     final startOfLastWeek = startOfWeek.subtract(const Duration(days: 7));
 
     final thisWeek = wp.sessions
-        .where((s) => !s.date.isBefore(startOfWeek) && s.date.isBefore(startOfWeek.add(const Duration(days: 7))))
+        .where(
+          (s) =>
+              !s.date.isBefore(startOfWeek) &&
+              s.date.isBefore(startOfWeek.add(const Duration(days: 7))),
+        )
         .toList();
     final lastWeek = wp.sessions
         .where(
-          (s) => !s.date.isBefore(startOfLastWeek) && s.date.isBefore(startOfWeek),
+          (s) =>
+              !s.date.isBefore(startOfLastWeek) && s.date.isBefore(startOfWeek),
         )
         .toList();
 
@@ -1256,7 +1230,6 @@ class _WeeklyInsightsCardState extends State<_WeeklyInsightsCard> {
     final hasInsights = insights.isNotEmpty;
 
     return GlassCard(
-      glowColor: AppColors.primary,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1266,18 +1239,11 @@ class _WeeklyInsightsCardState extends State<_WeeklyInsightsCard> {
                 padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [AppColors.primary, Color(0xFF5B21B6)],
+                    colors: [AppColors.primary, AppColors.primaryDeep],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primaryGlow(0.4),
-                      blurRadius: 10,
-                      spreadRadius: -3,
-                    ),
-                  ],
                 ),
                 child: const Icon(
                   Icons.auto_awesome_rounded,
@@ -1289,7 +1255,8 @@ class _WeeklyInsightsCardState extends State<_WeeklyInsightsCard> {
               Expanded(
                 child: Text(
                   'This Week\'s Insights',
-                  style: TextStyle(fontFamily: 'Geist', 
+                  style: TextStyle(
+                    fontFamily: 'Geist',
                     color: AppColors.textPrimary,
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -1301,7 +1268,10 @@ class _WeeklyInsightsCardState extends State<_WeeklyInsightsCard> {
                 onTap: _loading ? null : _refresh,
                 child: AnimatedContainer(
                   duration: AppDurations.fast,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(AppRadius.full),
@@ -1315,13 +1285,16 @@ class _WeeklyInsightsCardState extends State<_WeeklyInsightsCard> {
                           height: 12,
                           child: CircularProgressIndicator(
                             strokeWidth: 1.5,
-                            valueColor: AlwaysStoppedAnimation(AppColors.primary),
+                            valueColor: AlwaysStoppedAnimation(
+                              AppColors.primary,
+                            ),
                           ),
                         )
                       : Text(
                           hasInsights ? 'Refresh' : 'Generate',
-                          style: TextStyle(fontFamily: 'Geist', 
-                            color: AppColors.primary,
+                          style: TextStyle(
+                            fontFamily: 'Geist',
+                            color: AppColors.primarySoft,
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                           ),
@@ -1342,7 +1315,8 @@ class _WeeklyInsightsCardState extends State<_WeeklyInsightsCard> {
             else
               Text(
                 insights,
-                style: TextStyle(fontFamily: 'Geist', 
+                style: TextStyle(
+                  fontFamily: 'Geist',
                   color: AppColors.textSoft,
                   fontSize: 13,
                   height: 1.6,
@@ -1352,7 +1326,8 @@ class _WeeklyInsightsCardState extends State<_WeeklyInsightsCard> {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 'Updated ${DateFormat('MMM d, h:mm a').format(updatedAt)}',
-                style: TextStyle(fontFamily: 'GeistMono', 
+                style: TextStyle(
+                  fontFamily: 'GeistMono',
                   color: AppColors.textFaint,
                   fontSize: 10,
                 ),
@@ -1362,7 +1337,8 @@ class _WeeklyInsightsCardState extends State<_WeeklyInsightsCard> {
             const SizedBox(height: AppSpacing.sm),
             Text(
               'Tap Generate to get a personalised coaching summary for this week.',
-              style: TextStyle(fontFamily: 'Geist', 
+              style: TextStyle(
+                fontFamily: 'Geist',
                 color: AppColors.textMuted,
                 fontSize: 13,
                 height: 1.5,

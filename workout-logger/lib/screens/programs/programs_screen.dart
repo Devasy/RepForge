@@ -14,6 +14,7 @@ import 'program_detail_screen.dart';
 import 'program_designer_screen.dart';
 import 'import_program_screen.dart';
 import '../ai_program_generator_screen.dart';
+import '../widgets/program_week_tile.dart';
 
 class ProgramsScreen extends StatelessWidget {
   const ProgramsScreen({super.key});
@@ -77,8 +78,6 @@ class ProgramsScreen extends StatelessWidget {
                   child: FloatingActionButton.extended(
                     heroTag: 'new_program',
                     onPressed: () => showCreationOptions(context),
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
                     icon: const Icon(Icons.add_rounded),
                     label: const Text('New program'),
                   ),
@@ -150,19 +149,7 @@ class ProgramsScreen extends StatelessWidget {
       MaterialPageRoute(builder: (_) => const AiProgramGeneratorScreen()),
     );
     if (result == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'AI program added!',
-            style: TextStyle(color: AppColors.textPrimary),
-          ),
-          backgroundColor: AppColors.cardHigh,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-        ),
-      );
+      context.showRFSnackBar('AI program added!');
     }
   }
 
@@ -172,19 +159,7 @@ class ProgramsScreen extends StatelessWidget {
       MaterialPageRoute(builder: (_) => const ImportProgramScreen()),
     );
     if (result == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'Program imported successfully!',
-            style: TextStyle(color: AppColors.textPrimary),
-          ),
-          backgroundColor: AppColors.cardHigh,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-        ),
-      );
+      context.showRFSnackBar('Program imported successfully!');
     }
   }
 }
@@ -193,14 +168,6 @@ class ProgramsScreen extends StatelessWidget {
 class _ProgramCard extends StatelessWidget {
   const _ProgramCard({required this.program});
   final TrainingProgram program;
-
-  static const _phaseColors = [
-    AppColors.primary,
-    AppColors.secondary,
-    Colors.orange,
-    Colors.pink,
-    Colors.green,
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -235,7 +202,7 @@ class _ProgramCard extends StatelessWidget {
                   ),
                   child: const Icon(
                     Icons.calendar_month_rounded,
-                    color: AppColors.primary,
+                    color: AppColors.primarySoft,
                     size: 20,
                   ),
                 ),
@@ -292,13 +259,13 @@ class _ProgramCard extends StatelessWidget {
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
               children: [
-                _badge('${program.totalWeeks} weeks', AppColors.primary),
+                _badge('${program.totalWeeks} weeks', AppColors.primarySoft),
                 const SizedBox(width: AppSpacing.xs),
                 if (program.weeks.isNotEmpty)
                   _badge(_daysPerWeek(), AppColors.secondary),
                 if (deloadCount > 0) ...[
                   const SizedBox(width: AppSpacing.xs),
-                  _badge('$deloadCount deload', Colors.amber),
+                  _badge('$deloadCount deload', AppColors.warning),
                 ],
               ],
             ),
@@ -329,7 +296,8 @@ class _ProgramCard extends StatelessWidget {
       child: Row(
         children: program.phases.asMap().entries.map((entry) {
           final phase = entry.value;
-          final color = _phaseColors[entry.key % _phaseColors.length];
+          final color =
+              kProgramPhaseColors[entry.key % kProgramPhaseColors.length];
           final safeDenominator = program.totalWeeks <= 0
               ? 1
               : program.totalWeeks;
@@ -393,9 +361,8 @@ class _FollowedProgramPanel extends StatelessWidget {
         children: [
           Text(
             program.name,
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(color: AppColors.textPrimary),
+            style: Theme.of(context).textTheme.headlineSmall
+                ?.copyWith(color: AppColors.textPrimary),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
@@ -470,8 +437,6 @@ class _NextWorkout extends StatelessWidget {
         width: double.infinity,
         child: FilledButton.icon(
           style: FilledButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
             minimumSize: const Size.fromHeight(56),
             padding: const EdgeInsets.all(AppSpacing.md),
           ),

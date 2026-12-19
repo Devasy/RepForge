@@ -29,6 +29,8 @@ import 'mcp/mcp_beta_screen.dart';
 import 'widgets/profile_sections.dart';
 import 'widgets/health_workout_import_card.dart';
 import 'widgets/langfuse_settings.dart';
+import 'widgets/rf_group.dart';
+import 'widgets/rf_dialogs.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, this.guideCache});
@@ -303,47 +305,13 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   Future<void> _importFromFile() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.cardHigh,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-        title: Text(
-          'Import Backup',
-          style: TextStyle(
-            fontFamily: 'Geist',
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        content: Text(
+    final confirmed = await showRFConfirmDialog(
+      context,
+      title: 'Import backup',
+      content:
           'This will merge the backup with your existing data. '
           'Select a .json RepForge backup file to continue.',
-          style: TextStyle(fontFamily: 'Geist', color: AppColors.textSoft),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(
-              'Cancel',
-              style: TextStyle(fontFamily: 'Geist', color: AppColors.textMuted),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.primary),
-            child: Text(
-              'Choose File',
-              style: TextStyle(
-                fontFamily: 'Geist',
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
+      confirmText: 'Choose file',
     );
     if (confirmed != true) return;
 
@@ -412,19 +380,13 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   void _showSnack(String message, Color color) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          message,
-          style: TextStyle(fontFamily: 'Geist', color: AppColors.textPrimary),
-        ),
-        backgroundColor: color,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-      ),
-    );
+    final type = switch (color) {
+      AppColors.success => RFSnackBarType.success,
+      AppColors.warning => RFSnackBarType.warning,
+      AppColors.error => RFSnackBarType.error,
+      _ => RFSnackBarType.info,
+    };
+    context.showRFSnackBar(message, type: type);
   }
 
   @override
@@ -485,18 +447,14 @@ class _ProfileScreenState extends State<ProfileScreen>
                   onImport: _isImporting ? null : _importFromFile,
                 ),
                 const SizedBox(height: AppSpacing.md),
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.download_for_offline_outlined),
-                    title: const Text('Download all exercise guides'),
-                    subtitle: Text(
-                      _isDownloadingGuides
-                          ? 'Downloading guide ${_guidesDownloaded + 1} of 6…'
-                          : 'Save 12 curated photos for offline viewing',
-                    ),
-                    trailing: _isDownloadingGuides
-                        ? const CircularProgressIndicator()
-                        : const Icon(Icons.chevron_right),
+                RFGroupSurface(
+                  child: RFListRow(
+                    icon: Icons.download_for_offline_outlined,
+                    title: 'Download all exercise guides',
+                    subtitle: _isDownloadingGuides
+                        ? 'Downloading guide ${_guidesDownloaded + 1} of 6…'
+                        : 'Save 12 curated photos for offline viewing',
+                    loading: _isDownloadingGuides,
                     onTap: _isDownloadingGuides ? null : _downloadAllGuides,
                   ),
                 ),
@@ -504,18 +462,15 @@ class _ProfileScreenState extends State<ProfileScreen>
                 const AiSettingsSection(),
                 if (mcp != null) ...[
                   const SizedBox(height: AppSpacing.md),
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.link),
-                      title: const Text('Desktop AI access (beta)'),
-                      subtitle: Text(
-                        mcp.pendingApprovals.isNotEmpty
-                            ? 'A desktop change is ready for review'
-                            : mcp.isActive
-                            ? 'Pairing is active'
-                            : 'Pair with an MCP client',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
+                  RFGroupSurface(
+                    child: RFListRow(
+                      icon: Icons.link_rounded,
+                      title: 'Desktop AI access (beta)',
+                      subtitle: mcp.pendingApprovals.isNotEmpty
+                          ? 'A desktop change is ready for review'
+                          : mcp.isActive
+                          ? 'Pairing is active'
+                          : 'Pair with an MCP client',
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => const McpBetaScreen(),
@@ -588,17 +543,10 @@ class _ProfileScreenState extends State<ProfileScreen>
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(AppRadius.lg),
                           gradient: const LinearGradient(
-                            colors: [AppColors.primary, Color(0xFF5B21B6)],
+                            colors: [AppColors.primary, AppColors.primaryDeep],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primaryGlow(0.50),
-                              blurRadius: 24,
-                              spreadRadius: -4,
-                            ),
-                          ],
                         ),
                         child: const Icon(
                           Icons.fitness_center_rounded,

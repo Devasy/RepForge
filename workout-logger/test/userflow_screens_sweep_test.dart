@@ -154,7 +154,7 @@ void main() {
 
       // Tap action buttons (Add Phase, Add Week, Save Program)
       final actionButtons = [
-        'Add Phase',
+        'Add phase',
         'Add Week',
         'Save Program',
       ];

@@ -37,7 +37,9 @@ class _HeartRateDetailScreenState extends State<HeartRateDetailScreen> {
     final now = widget.initialDate ?? DateTime.now();
     _anchor = DateTime(now.year, now.month, now.day);
     final sessions = context.read<WorkoutProvider>().sessions;
-    _workoutDays = sessions.map((s) => HealthHistoryManager.dateKey(s.date)).toSet();
+    _workoutDays = sessions
+        .map((s) => HealthHistoryManager.dateKey(s.date))
+        .toSet();
   }
 
   @override
@@ -53,19 +55,22 @@ class _HeartRateDetailScreenState extends State<HeartRateDetailScreen> {
 
   bool get _canGoNext {
     final today = DateTime.now();
-    return HealthHistoryManager.stepBy(_anchor, _g, 1)
-        .isBefore(DateTime(today.year, today.month, today.day + 1));
+    return HealthHistoryManager.stepBy(
+      _anchor,
+      _g,
+      1,
+    ).isBefore(DateTime(today.year, today.month, today.day + 1));
   }
 
   void _step(int dir) => setState(() {
-        _anchor = HealthHistoryManager.stepBy(_anchor, _g, dir);
-        _future = _load();
-      });
+    _anchor = HealthHistoryManager.stepBy(_anchor, _g, dir);
+    _future = _load();
+  });
 
   void _setG(HealthGranularity g) => setState(() {
-        _g = g;
-        _future = _load();
-      });
+    _g = g;
+    _future = _load();
+  });
 
   String get _dateLabel {
     switch (_g) {
@@ -97,15 +102,24 @@ class _HeartRateDetailScreenState extends State<HeartRateDetailScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return const SizedBox(height: 220, child: Center(child: RFLoadingDots()));
+            return const SizedBox(
+              height: 220,
+              child: Center(child: RFLoadingDots()),
+            );
           }
           if (_g == HealthGranularity.day) {
             final data = snap.data as HrDaySnapshot?;
-            if (data == null) return const _Empty('No heart-rate data for this day.');
+            if (data == null) {
+              return const _Empty('No heart-rate data for this day.');
+            }
             return _DayBody(snapshot: data);
           }
           final bars = (snap.data as List<HrRangeBar>?) ?? const [];
-          return _AggBody(bars: bars, workoutDays: _workoutDays, granularity: _g);
+          return _AggBody(
+            bars: bars,
+            workoutDays: _workoutDays,
+            granularity: _g,
+          );
         },
       ),
     );
@@ -123,13 +137,29 @@ class _DayBody extends StatelessWidget {
       children: [
         Row(
           children: [
-            _Pill(label: 'Resting', value: snapshot.restingBpm?.toString() ?? '—', color: AppColors.secondary),
+            _Pill(
+              label: 'Resting',
+              value: snapshot.restingBpm?.toString() ?? '—',
+              color: AppColors.secondary,
+            ),
             const SizedBox(width: 6),
-            _Pill(label: 'Min', value: '${snapshot.minBpm}', color: AppColors.textMuted),
+            _Pill(
+              label: 'Min',
+              value: '${snapshot.minBpm}',
+              color: AppColors.textMuted,
+            ),
             const SizedBox(width: 6),
-            _Pill(label: 'Max', value: '${snapshot.maxBpm}', color: AppColors.accent),
+            _Pill(
+              label: 'Max',
+              value: '${snapshot.maxBpm}',
+              color: AppColors.accent,
+            ),
             const SizedBox(width: 6),
-            _Pill(label: 'Avg', value: '${snapshot.avgBpm.round()}', color: AppColors.primary),
+            _Pill(
+              label: 'Avg',
+              value: '${snapshot.avgBpm.round()}',
+              color: AppColors.primary,
+            ),
           ],
         ),
         const SizedBox(height: 12),
@@ -143,9 +173,21 @@ class _DayBody extends StatelessWidget {
                 children: [
                   Text(
                     'All-day heart rate · 30-min bars',
-                    style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 11, letterSpacing: 0.3),
+                    style: TextStyle(
+                      fontFamily: 'Geist',
+                      color: AppColors.textFaint,
+                      fontSize: 11,
+                      letterSpacing: 0.3,
+                    ),
                   ),
-                  Text('bpm', style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 11)),
+                  Text(
+                    'bpm',
+                    style: TextStyle(
+                      fontFamily: 'Geist',
+                      color: AppColors.textFaint,
+                      fontSize: 11,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 8),
@@ -166,26 +208,51 @@ class _DayBody extends StatelessWidget {
   }
 
   Widget _legend(String label, Color c) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2))),
-          const SizedBox(width: 4),
-          Text(label, style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 10)),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(
+          color: c,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+      const SizedBox(width: 4),
+      Text(
+        label,
+        style: TextStyle(
+          fontFamily: 'Geist',
+          color: AppColors.textFaint,
+          fontSize: 10,
+        ),
+      ),
+    ],
+  );
 
   Widget _legendDash(String label, Color c) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(width: 14, height: 2, color: c),
-          const SizedBox(width: 4),
-          Text(label, style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 10)),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(width: 14, height: 2, color: c),
+      const SizedBox(width: 4),
+      Text(
+        label,
+        style: TextStyle(
+          fontFamily: 'Geist',
+          color: AppColors.textFaint,
+          fontSize: 10,
+        ),
+      ),
+    ],
+  );
 }
 
 class _AggBody extends StatelessWidget {
-  const _AggBody({required this.bars, required this.workoutDays, required this.granularity});
+  const _AggBody({
+    required this.bars,
+    required this.workoutDays,
+    required this.granularity,
+  });
 
   final List<HrRangeBar> bars;
   final Set<String> workoutDays;
@@ -194,10 +261,19 @@ class _AggBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final withData = bars.where((b) => b.maxBpm > 0).toList();
-    final resting = withData.where((b) => b.restingBpm != null).map((b) => b.restingBpm!).toList();
-    final avgRest = resting.isEmpty ? null : (resting.reduce((a, b) => a + b) / resting.length).round();
-    final mn = withData.isEmpty ? null : withData.map((b) => b.minBpm).reduce((a, b) => a < b ? a : b);
-    final mx = withData.isEmpty ? null : withData.map((b) => b.maxBpm).reduce((a, b) => a > b ? a : b);
+    final resting = withData
+        .where((b) => b.restingBpm != null)
+        .map((b) => b.restingBpm!)
+        .toList();
+    final avgRest = resting.isEmpty
+        ? null
+        : (resting.reduce((a, b) => a + b) / resting.length).round();
+    final mn = withData.isEmpty
+        ? null
+        : withData.map((b) => b.minBpm).reduce((a, b) => a < b ? a : b);
+    final mx = withData.isEmpty
+        ? null
+        : withData.map((b) => b.maxBpm).reduce((a, b) => a > b ? a : b);
     final unit = granularity == HealthGranularity.year ? 'monthly' : 'daily';
 
     return Column(
@@ -205,11 +281,23 @@ class _AggBody extends StatelessWidget {
       children: [
         Row(
           children: [
-            _Pill(label: 'Avg resting', value: avgRest?.toString() ?? '—', color: AppColors.secondary),
+            _Pill(
+              label: 'Avg resting',
+              value: avgRest?.toString() ?? '—',
+              color: AppColors.secondary,
+            ),
             const SizedBox(width: 6),
-            _Pill(label: 'Min', value: mn?.toString() ?? '—', color: AppColors.textMuted),
+            _Pill(
+              label: 'Min',
+              value: mn?.toString() ?? '—',
+              color: AppColors.textMuted,
+            ),
             const SizedBox(width: 6),
-            _Pill(label: 'Max', value: mx?.toString() ?? '—', color: AppColors.accent),
+            _Pill(
+              label: 'Max',
+              value: mx?.toString() ?? '—',
+              color: AppColors.accent,
+            ),
           ],
         ),
         const SizedBox(height: 12),
@@ -220,7 +308,12 @@ class _AggBody extends StatelessWidget {
             children: [
               Text(
                 '$unit range · resting ●',
-                style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 11, letterSpacing: 0.3),
+                style: TextStyle(
+                  fontFamily: 'Geist',
+                  color: AppColors.textFaint,
+                  fontSize: 11,
+                  letterSpacing: 0.3,
+                ),
               ),
               const SizedBox(height: 12),
               HrRangeChart(bars: bars, workoutDays: workoutDays),
@@ -241,13 +334,27 @@ class _AggBody extends StatelessWidget {
   }
 
   Widget _legend(String label, Color c) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2))),
-          const SizedBox(width: 4),
-          Text(label, style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 10)),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(
+          color: c,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+      const SizedBox(width: 4),
+      Text(
+        label,
+        style: TextStyle(
+          fontFamily: 'Geist',
+          color: AppColors.textFaint,
+          fontSize: 10,
+        ),
+      ),
+    ],
+  );
 }
 
 class _Pill extends StatelessWidget {
@@ -270,13 +377,22 @@ class _Pill extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              label.toUpperCase(),
-              style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 9, letterSpacing: 0.5),
+              label,
+              style: TextStyle(
+                fontFamily: 'Geist',
+                color: AppColors.textSoft,
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 2),
             Text(
               value,
-              style: TextStyle(fontFamily: 'GeistMono', color: color, fontSize: 16, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                fontFamily: 'GeistMono',
+                color: color,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
         ),
@@ -290,9 +406,16 @@ class _Empty extends StatelessWidget {
   final String message;
   @override
   Widget build(BuildContext context) => GlassCard(
-        padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
-        child: Center(
-          child: Text(message, style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 13)),
+    padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
+    child: Center(
+      child: Text(
+        message,
+        style: TextStyle(
+          fontFamily: 'Geist',
+          color: AppColors.textFaint,
+          fontSize: 13,
         ),
-      );
+      ),
+    ),
+  );
 }

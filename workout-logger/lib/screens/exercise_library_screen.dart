@@ -37,8 +37,13 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
               e.name.toLowerCase().contains(_query.toLowerCase());
           final matchM =
               _muscleFilter == null ||
-          e.muscleActivations.any((m) => m.muscleGroupId == _muscleFilter) ||
-          (provider.muscleProfileFor(e.id,exercise:e)?.matchesMuscle(_muscleFilter!) ?? false);
+              e.muscleActivations.any(
+                (m) => m.muscleGroupId == _muscleFilter,
+              ) ||
+              (provider
+                      .muscleProfileFor(e.id, exercise: e)
+                      ?.matchesMuscle(_muscleFilter!) ??
+                  false);
           return matchQ && matchM;
         }).toList()..sort((a, b) {
           if (a.isCustom && !b.isCustom) return -1;
@@ -49,7 +54,8 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
     final grouped = <String, List<Exercise>>{};
     for (final ex in filtered) {
       final muscle = ex.muscleActivations.isEmpty
-          ? provider.muscleProfileFor(ex.id,exercise:ex)?.primaryMuscle ?? 'Unknown'
+          ? provider.muscleProfileFor(ex.id, exercise: ex)?.primaryMuscle ??
+                'Unknown'
           : ex.primaryMuscle;
       grouped.putIfAbsent(muscle, () => []).add(ex);
     }
@@ -65,6 +71,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
               onChanged: (v) => setState(() => _query = v),
             ),
             const ExtendedLibraryDownload(),
+            const SizedBox(height: AppSpacing.sm),
             _MuscleFilterChips(
               selected: _muscleFilter,
               onSelected: (id) => setState(() => _muscleFilter = id),
@@ -120,11 +127,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
   ) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surface,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-      ),
       builder: (_) =>
           ExerciseDetailsSheet(exercise: exercise, provider: provider),
     );
@@ -229,6 +232,9 @@ class _SearchBar extends StatelessWidget {
                   )
                 : null,
             border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
             contentPadding: const EdgeInsets.symmetric(vertical: 12),
           ),
         ),
@@ -354,7 +360,6 @@ class _MuscleGroup extends StatelessWidget {
                   color: color,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
                 ),
               ),
               const SizedBox(width: 6),
@@ -440,6 +445,9 @@ class _ExerciseSelectorScreenState extends State<ExerciseSelectorScreen> {
                   size: 18,
                 ),
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
                 contentPadding: EdgeInsets.symmetric(vertical: 12),
               ),
             ),
@@ -453,7 +461,7 @@ class _ExerciseSelectorScreenState extends State<ExerciseSelectorScreen> {
                 Text(
                   '${_selectedIds.length} selected',
                   style: const TextStyle(
-                    color: AppColors.primary,
+                    color: AppColors.primarySoft,
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
                   ),

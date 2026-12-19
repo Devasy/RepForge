@@ -13,6 +13,7 @@ import 'widgets/rf_widgets.dart';
 import 'widgets/analytics_overview.dart';
 import 'widgets/exercise_progress_view.dart';
 import 'widgets/targets_tab.dart';
+import 'widgets/rf_inputs.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -56,17 +57,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'INSIGHTS',
-                  style: TextStyle(
-                    fontFamily: 'Geist',
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textFaint,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
                   'Analytics',
                   style: TextStyle(
                     fontFamily: 'Geist',
@@ -87,50 +77,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   Widget _buildPillTabBar() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Container(
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(
-          color: AppColors.glass2,
-          borderRadius: BorderRadius.circular(AppRadius.button),
-          border: Border.all(color: AppColors.glassBorder),
-        ),
-        child: Row(
-          children: List.generate(_tabs.length, (i) {
-            final active = i == _tab;
-            return Expanded(
-              child: GestureDetector(
-                onTap: () => setState(() => _tab = i),
-                child: AnimatedContainer(
-                  duration: AppDurations.normal,
-                  curve: Curves.easeOut,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  decoration: BoxDecoration(
-                    color: active ? AppColors.primary : Colors.transparent,
-                    borderRadius: BorderRadius.circular(11),
-                    boxShadow: active
-                        ? [
-                            BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.35),
-                              blurRadius: 12,
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: Text(
-                    _tabs[i],
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Geist',
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: active ? Colors.white : AppColors.textMuted,
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }),
-        ),
+      child: RFToggle(
+        options: _tabs,
+        selectedIndex: _tab,
+        onChanged: (i) => setState(() => _tab = i),
       ),
     );
   }
@@ -435,7 +385,6 @@ class _NewestPRHero extends StatelessWidget {
     final isTimeBased = record.bestDuration != null && record.bestDuration! > 0;
 
     return GlassCard(
-      glowColor: AppColors.warning,
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Row(
         children: [
@@ -470,7 +419,6 @@ class _NewestPRHero extends StatelessWidget {
                     color: isTimeBased ? AppColors.cyan : AppColors.warning,
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
                   ),
                 ),
                 Text(
@@ -598,7 +546,7 @@ class _FilterChip extends StatelessWidget {
           label,
           style: TextStyle(
             fontFamily: 'GeistMono',
-            color: selected ? AppColors.primary : AppColors.textMuted,
+            color: selected ? AppColors.primarySoft : AppColors.textMuted,
             fontSize: 11,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           ),

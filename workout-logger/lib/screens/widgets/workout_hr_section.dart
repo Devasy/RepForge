@@ -18,7 +18,11 @@ import '../../theme/app_theme.dart';
 import 'rf_widgets.dart';
 
 class WorkoutHrSection extends StatefulWidget {
-  const WorkoutHrSection({super.key, required this.session, required this.provider});
+  const WorkoutHrSection({
+    super.key,
+    required this.session,
+    required this.provider,
+  });
 
   final WorkoutSession session;
   final WorkoutProvider provider;
@@ -48,11 +52,15 @@ class _WorkoutHrSectionState extends State<WorkoutHrSection> {
         }
         final a = snap.data!;
         final sections = a.exercises
-            .map((e) => _Section(
-                  label: _shortName(widget.provider.getExercise(e.exerciseId)?.name ?? '—'),
-                  start: e.start,
-                  end: e.end,
-                ))
+            .map(
+              (e) => _Section(
+                label: _shortName(
+                  widget.provider.getExercise(e.exerciseId)?.name ?? '—',
+                ),
+                start: e.start,
+                end: e.end,
+              ),
+            )
             .toList();
 
         return Column(
@@ -69,11 +77,23 @@ class _WorkoutHrSectionState extends State<WorkoutHrSection> {
                 children: [
                   Row(
                     children: [
-                      _Pill(label: 'Avg', value: '${a.avgBpm}', color: AppColors.primary),
+                      _Pill(
+                        label: 'Avg',
+                        value: '${a.avgBpm}',
+                        color: AppColors.primary,
+                      ),
                       const SizedBox(width: 6),
-                      _Pill(label: 'Peak', value: '${a.peakBpm}', color: AppColors.accent),
+                      _Pill(
+                        label: 'Peak',
+                        value: '${a.peakBpm}',
+                        color: AppColors.accent,
+                      ),
                       const SizedBox(width: 6),
-                      _Pill(label: 'Min', value: '${a.minBpm}', color: AppColors.secondary),
+                      _Pill(
+                        label: 'Min',
+                        value: '${a.minBpm}',
+                        color: AppColors.secondary,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -82,9 +102,20 @@ class _WorkoutHrSectionState extends State<WorkoutHrSection> {
                     children: [
                       Text(
                         'HR across the session · ⚑ = exercise',
-                        style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 11),
+                        style: TextStyle(
+                          fontFamily: 'Geist',
+                          color: AppColors.textFaint,
+                          fontSize: 11,
+                        ),
                       ),
-                      Text('bpm', style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 11)),
+                      Text(
+                        'bpm',
+                        style: TextStyle(
+                          fontFamily: 'Geist',
+                          color: AppColors.textFaint,
+                          fontSize: 11,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -111,8 +142,11 @@ class _WorkoutHrSectionState extends State<WorkoutHrSection> {
                         ),
                         alignment: Alignment.center,
                         child: Text(
-                          _expanded ? 'Hide per-rest breakdown ▴' : 'Show per-rest breakdown ▾',
-                          style: TextStyle(fontFamily: 'Geist', 
+                          _expanded
+                              ? 'Hide per-rest breakdown ▴'
+                              : 'Show per-rest breakdown ▾',
+                          style: TextStyle(
+                            fontFamily: 'Geist',
                             color: AppColors.textMuted,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -129,7 +163,12 @@ class _WorkoutHrSectionState extends State<WorkoutHrSection> {
                     Text(
                       'Per-rest recovery needs per-set timing, which this workout '
                       'didn\'t record.',
-                      style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 11, height: 1.4),
+                      style: TextStyle(
+                        fontFamily: 'Geist',
+                        color: AppColors.textFaint,
+                        fontSize: 11,
+                        height: 1.4,
+                      ),
                     ),
                   ],
                 ],
@@ -176,7 +215,8 @@ class _RecoverySummary extends StatelessWidget {
         children: [
           Text(
             '${analysis.restsRecovered}/${analysis.restCount}',
-            style: TextStyle(fontFamily: 'GeistMono', 
+            style: TextStyle(
+              fontFamily: 'GeistMono',
               color: AppColors.success,
               fontSize: 18,
               fontWeight: FontWeight.w700,
@@ -186,19 +226,31 @@ class _RecoverySummary extends StatelessWidget {
           Expanded(
             child: RichText(
               text: TextSpan(
-                style: TextStyle(fontFamily: 'Geist', color: AppColors.textMuted, fontSize: 11, height: 1.4),
+                style: TextStyle(
+                  fontFamily: 'Geist',
+                  color: AppColors.textMuted,
+                  fontSize: 11,
+                  height: 1.4,
+                ),
                 children: [
                   const TextSpan(
                     text: 'rests brought your HR down\n',
-                    style: TextStyle(color: AppColors.textSoft, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      color: AppColors.textSoft,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   TextSpan(text: 'avg '),
                   TextSpan(
                     text: '−${analysis.avgRecoveryBpm} bpm',
-                    style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      color: AppColors.success,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   TextSpan(text: ' per rest'),
-                  if (tooShort > 0) TextSpan(text: ' · $tooShort too short to drop'),
+                  if (tooShort > 0)
+                    TextSpan(text: ' · $tooShort too short to drop'),
                 ],
               ),
             ),
@@ -228,7 +280,11 @@ class _RestRow extends StatelessWidget {
               color: color.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(6),
             ),
-            child: Icon(ok ? Icons.check_rounded : Icons.priority_high_rounded, size: 13, color: color),
+            child: Icon(
+              ok ? Icons.check_rounded : Icons.priority_high_rounded,
+              size: 13,
+              color: color,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -237,7 +293,8 @@ class _RestRow extends StatelessWidget {
               children: [
                 Text(
                   'After set ${rest.afterSet} · rest ${rest.durationSec}s',
-                  style: TextStyle(fontFamily: 'Geist', 
+                  style: TextStyle(
+                    fontFamily: 'Geist',
                     color: AppColors.textSoft,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -246,14 +303,23 @@ class _RestRow extends StatelessWidget {
                 const SizedBox(height: 1),
                 Text(
                   'peak ${rest.peakBpm} → low ${rest.troughBpm} bpm${ok ? '' : ' · too short'}',
-                  style: TextStyle(fontFamily: 'GeistMono', color: AppColors.textFaint, fontSize: 10),
+                  style: TextStyle(
+                    fontFamily: 'GeistMono',
+                    color: AppColors.textFaint,
+                    fontSize: 10,
+                  ),
                 ),
               ],
             ),
           ),
           Text(
             '−${rest.recoveryBpm} bpm',
-            style: TextStyle(fontFamily: 'GeistMono', color: color, fontSize: 14, fontWeight: FontWeight.w700),
+            style: TextStyle(
+              fontFamily: 'GeistMono',
+              color: color,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),
@@ -283,18 +349,36 @@ class _Pill extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              label.toUpperCase(),
-              style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 9, letterSpacing: 0.5),
+              label,
+              style: TextStyle(
+                fontFamily: 'Geist',
+                color: AppColors.textSoft,
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 2),
             RichText(
-              text: TextSpan(children: [
-                TextSpan(
-                  text: value,
-                  style: TextStyle(fontFamily: 'GeistMono', color: color, fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-                TextSpan(text: ' bpm', style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 9)),
-              ]),
+              text: TextSpan(
+                children: [
+                  TextSpan(
+                    text: value,
+                    style: TextStyle(
+                      fontFamily: 'GeistMono',
+                      color: color,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  TextSpan(
+                    text: ' bpm',
+                    style: TextStyle(
+                      fontFamily: 'Geist',
+                      color: AppColors.textFaint,
+                      fontSize: 9,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -329,14 +413,21 @@ class _CurvePainter extends CustomPainter {
     final chartH = size.height - _padTop - _padBottom;
 
     double x(DateTime t) =>
-        _padLeft + ((t.millisecondsSinceEpoch - startMs) / spanMs).clamp(0.0, 1.0) * chartW;
-    double y(double v) => _padTop + chartH - ((v - vmin) / (vmax - vmin)) * chartH;
+        _padLeft +
+        ((t.millisecondsSinceEpoch - startMs) / spanMs).clamp(0.0, 1.0) *
+            chartW;
+    double y(double v) =>
+        _padTop + chartH - ((v - vmin) / (vmax - vmin)) * chartH;
 
     // Grid + Y labels.
     final grid = Paint()
       ..color = AppColors.glassBorder
       ..strokeWidth = 0.5;
-    final yStyle = TextStyle(fontFamily: 'GeistMono', color: AppColors.textFaint, fontSize: 8);
+    final yStyle = TextStyle(
+      fontFamily: 'GeistMono',
+      color: AppColors.textFaint,
+      fontSize: 8,
+    );
     for (var v = (vmin / 20).ceil() * 20; v <= vmax; v += 20) {
       final yy = y(v.toDouble());
       canvas.drawLine(Offset(_padLeft, yy), Offset(size.width - 4, yy), grid);
@@ -351,8 +442,12 @@ class _CurvePainter extends CustomPainter {
     for (final r in analysis.rests) {
       final rx = x(r.restStart);
       final rEnd = x(r.restStart.add(Duration(seconds: r.durationSec)));
-      final c = (r.recovered ? AppColors.success : AppColors.warning).withValues(alpha: 0.14);
-      canvas.drawRect(Rect.fromLTRB(rx, _padTop, max(rEnd, rx + 1), _padTop + chartH), Paint()..color = c);
+      final c = (r.recovered ? AppColors.success : AppColors.warning)
+          .withValues(alpha: 0.14);
+      canvas.drawRect(
+        Rect.fromLTRB(rx, _padTop, max(rEnd, rx + 1), _padTop + chartH),
+        Paint()..color = c,
+      );
     }
 
     // Area + line.
@@ -378,7 +473,10 @@ class _CurvePainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [AppColors.accent.withValues(alpha: 0.3), AppColors.accent.withValues(alpha: 0.0)],
+          colors: [
+            AppColors.accent.withValues(alpha: 0.3),
+            AppColors.accent.withValues(alpha: 0.0),
+          ],
         ).createShader(Rect.fromLTWH(_padLeft, _padTop, chartW, chartH)),
     );
     canvas.drawPath(
@@ -396,12 +494,21 @@ class _CurvePainter extends CustomPainter {
       ..strokeWidth = 1;
     for (final s in sections) {
       final fx = x(s.start);
-      canvas.drawLine(Offset(fx, _padTop), Offset(fx, _padTop + chartH), flagPaint);
+      canvas.drawLine(
+        Offset(fx, _padTop),
+        Offset(fx, _padTop + chartH),
+        flagPaint,
+      );
       // Flag label chip at top.
       final tp = TextPainter(
         text: TextSpan(
           text: s.label,
-          style: TextStyle(fontFamily: 'Geist', color: AppColors.textSoft, fontSize: 8, fontWeight: FontWeight.w600),
+          style: TextStyle(
+            fontFamily: 'Geist',
+            color: AppColors.textSoft,
+            fontSize: 8,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         textDirection: TextDirection.ltr,
         maxLines: 1,
@@ -417,7 +524,11 @@ class _CurvePainter extends CustomPainter {
     }
 
     // X labels (minutes).
-    final xStyle = TextStyle(fontFamily: 'GeistMono', color: AppColors.textFaint, fontSize: 8);
+    final xStyle = TextStyle(
+      fontFamily: 'GeistMono',
+      color: AppColors.textFaint,
+      fontSize: 8,
+    );
     final totalMin = (spanMs / 60000).round();
     final stepMin = totalMin <= 0 ? 1 : (totalMin / 4).ceil();
     for (var m = 0; m <= totalMin; m += stepMin) {
@@ -426,7 +537,13 @@ class _CurvePainter extends CustomPainter {
         text: TextSpan(text: '${m}m', style: xStyle),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset((tx - tp.width / 2).clamp(0, size.width - tp.width), size.height - _padBottom + 4));
+      tp.paint(
+        canvas,
+        Offset(
+          (tx - tp.width / 2).clamp(0, size.width - tp.width),
+          size.height - _padBottom + 4,
+        ),
+      );
     }
   }
 

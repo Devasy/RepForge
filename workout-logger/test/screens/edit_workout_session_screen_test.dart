@@ -35,7 +35,7 @@ void main() {
       workoutProvider: provider,
     );
 
-    robot.expectVisible('Edit Workout');
+    robot.expectVisible('Edit workout');
     robot.expectVisible('Feeling strong today');
   });
 

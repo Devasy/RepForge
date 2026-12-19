@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+
 import '../../services/health_workout_import.dart';
 import '../../services/interfaces/health_connect_service_interface.dart';
 import '../../services/interfaces/workout_import_health_service.dart';
@@ -92,9 +93,7 @@ class _HealthWorkoutImportCardState extends State<HealthWorkoutImportCard> {
       debugPrint('[Health Connect import] Read failed: $error\n$stack');
       if (mounted) {
         setState(
-          () => _error = error is StateError
-              ? error.message.toString()
-              : 'Could not read workouts. Check Health Connect access and retry; no workouts were imported.',
+          () => _error = error is StateError ? error.message.toString() : 'Could not read workouts. Check Health Connect access and retry; no workouts were imported.',
         );
       }
     } finally {
@@ -129,8 +128,7 @@ class _HealthWorkoutImportCardState extends State<HealthWorkoutImportCard> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => _error =
-              'The import stopped. Read workouts again to check saved sessions and retry.',
+          () => _error = 'The import stopped. Read workouts again to check saved sessions and retry.',
         );
       }
     } finally {
@@ -143,11 +141,12 @@ class _HealthWorkoutImportCardState extends State<HealthWorkoutImportCard> {
     final refreshed = await context
         .read<WorkoutProvider>()
         .retryImportedWorkoutRefresh();
-    if (mounted)
+    if (mounted) {
       setState(() {
         _report?.refreshPending = !refreshed;
         _busy = false;
       });
+    }
   }
 
   @override

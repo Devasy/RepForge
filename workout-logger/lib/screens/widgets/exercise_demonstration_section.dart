@@ -8,6 +8,7 @@ import '../../services/exercise_guide_cache.dart';
 import '../../data/exercise_animations.dart';
 import '../../theme/app_theme.dart';
 import 'exercise_animation_player.dart';
+import 'rf_dialogs.dart';
 
 class ExerciseDemonstrationSection extends StatefulWidget {
   const ExerciseDemonstrationSection({
@@ -55,12 +56,9 @@ class _ExerciseDemonstrationSectionState
       }
     } catch (_) {
       if (mounted && widget.exercise.id == exerciseId) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Could not download the guide. Check your connection and try again.',
-            ),
-          ),
+        context.showRFSnackBar(
+          'Could not download the guide. Check your connection and try again.',
+          type: RFSnackBarType.error,
         );
       }
     } finally {

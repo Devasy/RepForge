@@ -229,7 +229,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Edit Exercise'), findsOneWidget);
+      expect(find.text('Edit exercise'), findsOneWidget);
       expect(find.text('Cable Bicep Curl'), findsOneWidget);
       expect(find.text('Rope'), findsOneWidget);
       expect(find.text('Straight Bar'), findsOneWidget);

@@ -31,8 +31,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    expect(find.text('New Program'), findsOneWidget);
-    expect(find.text('PROGRAM DETAILS'), findsOneWidget);
+    expect(find.text('New program'), findsOneWidget);
+    expect(find.text('Program details'), findsOneWidget);
     expect(find.text('Step 1 of 3'), findsOneWidget);
     expect(find.text('Next'), findsOneWidget);
   });
@@ -83,6 +83,6 @@ void main() {
     expect(tester.takeException(), isNull);
 
     expect(find.text('Step 2 of 3'), findsOneWidget);
-    expect(find.text('WEEKS & DAYS'), findsOneWidget);
+    expect(find.text('Weeks and days'), findsOneWidget);
   });
 }

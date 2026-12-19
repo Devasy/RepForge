@@ -2,8 +2,10 @@
 // All widgets consume AppColors/AppSpacing/AppRadius tokens only.
 
 import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import '../../theme/app_theme.dart';
 import 'rf_shell.dart';
 
@@ -32,7 +34,6 @@ class GlassCard extends StatelessWidget {
     this.padding,
     this.margin,
     this.borderRadius,
-    this.glowColor,
     this.borderColor,
     this.accentBorder = false,
     this.onTap,
@@ -43,7 +44,6 @@ class GlassCard extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
   final EdgeInsetsGeometry? margin;
   final BorderRadius? borderRadius;
-  final Color? glowColor;
   final Color? borderColor;
 
   /// When true, uses accent colour border (e.g. Analytics exercise selector).
@@ -69,15 +69,6 @@ class GlassCard extends StatelessWidget {
       borderRadius: radius,
       border: overrideColor != null
           ? Border.all(color: overrideColor, width: 1)
-          : null,
-      boxShadow: glowColor != null
-          ? [
-              BoxShadow(
-                color: glowColor!.withValues(alpha: 0.25),
-                blurRadius: 24,
-                spreadRadius: -4,
-              ),
-            ]
           : null,
     );
 
@@ -478,6 +469,10 @@ class _GlowButtonState extends State<GlowButton>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
   late final Animation<double> _scale;
+  bool _pressed = false;
+
+  // Half the tallest button, so the press morph starts moving immediately.
+  static const double _pillRadius = 32;
 
   @override
   void initState() {
@@ -500,17 +495,20 @@ class _GlowButtonState extends State<GlowButton>
   }
 
   Future<void> _onTapDown(TapDownDetails _) async {
+    setState(() => _pressed = true);
     await _ctrl.reverse();
   }
 
   Future<void> _onTapUp(TapUpDetails _) async {
     HapticFeedback.heavyImpact();
+    setState(() => _pressed = false);
     await _ctrl.forward();
     if (!mounted) return;
     widget.onPressed?.call();
   }
 
   Future<void> _onTapCancel() async {
+    setState(() => _pressed = false);
     await _ctrl.forward();
     if (!mounted) return;
   }
@@ -532,7 +530,9 @@ class _GlowButtonState extends State<GlowButton>
           onTapDown: disabled ? null : _onTapDown,
           onTapUp: disabled ? null : _onTapUp,
           onTapCancel: disabled ? null : _onTapCancel,
-          child: Container(
+          child: AnimatedContainer(
+            duration: AppDurations.fast,
+            curve: Curves.easeOutCubic,
             width: widget.fullWidth ? double.infinity : null,
             padding: EdgeInsets.symmetric(
               horizontal: AppSpacing.lg,
@@ -540,22 +540,9 @@ class _GlowButtonState extends State<GlowButton>
             ),
             decoration: BoxDecoration(
               color: disabled ? AppColors.glass2 : color,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: disabled
-                  ? Border.all(color: AppColors.glassBorder)
-                  : Border.all(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      width: 1,
-                    ),
-              boxShadow: disabled
-                  ? null
-                  : [
-                      BoxShadow(
-                        color: color.withValues(alpha: 0.35),
-                        blurRadius: 32,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+              borderRadius: BorderRadius.circular(
+                _pressed ? AppRadius.lg : _pillRadius,
+              ),
             ),
             child: Row(
               mainAxisSize: widget.fullWidth
@@ -579,8 +566,7 @@ class _GlowButtonState extends State<GlowButton>
                     style: TextStyle(
                       color: disabled ? AppColors.textMuted : Colors.white,
                       fontSize: widget.small ? 14 : 16,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -614,7 +600,7 @@ class OutlineGlowButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? AppColors.primary;
+    final c = color ?? AppColors.primarySoft;
     final vPad = small ? 10.0 : 14.0;
     return SizedBox(
       width: fullWidth ? double.infinity : null,
@@ -622,13 +608,10 @@ class OutlineGlowButton extends StatelessWidget {
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           foregroundColor: c,
-          side: BorderSide(color: c, width: 1.5),
+          side: const BorderSide(color: AppColors.glassBorderStrong),
           padding: EdgeInsets.symmetric(
             horizontal: AppSpacing.lg,
             vertical: vPad,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
         ),
         icon: icon != null
@@ -662,7 +645,7 @@ class RFChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? AppColors.primary;
+    final c = color ?? AppColors.primarySoft;
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: small ? 8 : 10,
@@ -671,7 +654,6 @@ class RFChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(AppRadius.full),
-        border: Border.all(color: c.withValues(alpha: 0.4), width: 1),
       ),
       child: Text(
         label,
@@ -1008,19 +990,18 @@ class RFProgressBar extends StatelessWidget {
     required this.value, // 0.0 – 1.0
     this.color,
     this.height = 6,
-    this.showGlow = true,
   });
 
   final double value;
   final Color? color;
   final double height;
-  final bool showGlow;
 
   @override
   Widget build(BuildContext context) {
     final c = color ?? AppColors.primary;
     final clamped = value.clamp(0.0, 1.0);
     return Container(
+      width: double.infinity,
       height: height,
       clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
@@ -1040,14 +1021,6 @@ class RFProgressBar extends StatelessWidget {
                     colors: [c, Color.lerp(c, Colors.white, 0.2)!],
                   ),
                   borderRadius: BorderRadius.circular(AppRadius.full),
-                  boxShadow: showGlow
-                      ? [
-                          BoxShadow(
-                            color: c.withValues(alpha: 0.5),
-                            blurRadius: 8,
-                          ),
-                        ]
-                      : null,
                 ),
               ),
             ],
@@ -1100,12 +1073,11 @@ class RestTimerRing extends StatelessWidget {
                 ),
               ),
               Text(
-                'REST',
+                'Rest',
                 style: TextStyle(
                   color: AppColors.textMuted,
                   fontSize: size * 0.08,
                   fontWeight: FontWeight.w600,
-                  letterSpacing: 2,
                 ),
               ),
             ],
@@ -1283,7 +1255,7 @@ class _RFTextFieldState extends State<RFTextField> {
         Container(
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             border: Border.all(
               color: _isFocused ? AppColors.primary : AppColors.glassBorder,
               width: _isFocused ? 1.5 : 1.0,
@@ -1309,9 +1281,12 @@ class _RFTextFieldState extends State<RFTextField> {
               suffixIcon: widget.suffixIcon,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
+                vertical: 14,
               ),
               border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
             ),
           ),
         ),

@@ -6,7 +6,6 @@ import 'widgets/web_search_result_card.dart';
 // renders state, forwards user intents, and holds UI-local controllers.
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 
@@ -22,6 +21,7 @@ import '../services/settings_provider.dart';
 import '../theme/app_theme.dart';
 import 'widgets/rf_widgets.dart';
 import 'widgets/rf_question_card.dart';
+import 'widgets/rf_shell.dart';
 
 /// Public entry point. Owns the screen-scoped [RoutineOptimizerViewModel].
 class RoutineOptimizerScreen extends StatelessWidget {
@@ -144,93 +144,18 @@ class _OptimizerViewState extends State<_OptimizerView> {
   }
 
   Widget _buildHeader(BuildContext context, RoutineOptimizerViewModel vm) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        0,
-      ),
-      child: Row(
-        children: [
-          // Back button
-          GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppColors.glass3,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(color: AppColors.glassBorder),
-              ),
-              child: const Icon(
-                Icons.arrow_back_rounded,
-                color: AppColors.textSoft,
-                size: 18,
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          // Icon
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppColors.secondary, Color(0xFF0097A7)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.secondaryGlow(0.4),
-                  blurRadius: 12,
-                  spreadRadius: -4,
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.auto_fix_high_rounded,
-              color: Colors.white,
-              size: 16,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          // Title + subtitle
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Optimize Routine',
-                  style: TextStyle(
-                    fontFamily: 'Geist',
-                    color: AppColors.textPrimary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                Text(
-                  widget.routine.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Geist',
-                    color: AppColors.textMuted,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // History button
-          _HeaderIconButton(
-            icon: Icons.history_rounded,
-            onTap: () => _openHistory(context, vm),
-          ),
-        ],
-      ),
+    return RFScreenHeader(
+      title: 'Optimize Routine',
+      subtitle: widget.routine.name,
+      badgeIcon: Icons.auto_fix_high_rounded,
+      onBack: () => Navigator.pop(context),
+      actions: [
+        RFIconButton(
+          icon: Icons.history_rounded,
+          tooltip: 'Past conversations',
+          onTap: () => _openHistory(context, vm),
+        ),
+      ],
     );
   }
 
@@ -238,14 +163,9 @@ class _OptimizerViewState extends State<_OptimizerView> {
     BuildContext context,
     RoutineOptimizerViewModel vm,
   ) async {
-    HapticFeedback.lightImpact();
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surface,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-      ),
       builder: (_) => _ConversationsSheet(vm: vm),
     );
   }
@@ -293,29 +213,10 @@ class _OptimizerViewState extends State<_OptimizerView> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppColors.secondary, Color(0xFF0097A7)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(AppRadius.xl),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.secondaryGlow(0.45),
-                    blurRadius: 28,
-                    spreadRadius: -4,
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.auto_fix_high_rounded,
-                color: Colors.white,
-                size: 32,
-              ),
+            const RFGradientBadge(
+              icon: Icons.auto_fix_high_rounded,
+              size: 72,
+              radius: AppRadius.xl,
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
@@ -347,28 +248,6 @@ class _OptimizerViewState extends State<_OptimizerView> {
 }
 
 // ── Header icon button ──────────────────────────────────────────────────────
-
-class _HeaderIconButton extends StatelessWidget {
-  const _HeaderIconButton({required this.icon, required this.onTap});
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: AppColors.glass3,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(color: AppColors.glassBorder),
-        ),
-        child: Icon(icon, color: AppColors.textSoft, size: 18),
-      ),
-    );
-  }
-}
 
 // ── Message bubble ────────────────────────────────────────────────────────────
 
@@ -403,7 +282,7 @@ class _MessageBubble extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: isUser
                     ? const LinearGradient(
-                        colors: [AppColors.primary, Color(0xFF5B21B6)],
+                        colors: [AppColors.primary, AppColors.primaryDeep],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       )
@@ -418,15 +297,6 @@ class _MessageBubble extends StatelessWidget {
                 border: isUser
                     ? null
                     : Border.all(color: AppColors.glassBorder),
-                boxShadow: isUser
-                    ? [
-                        BoxShadow(
-                          color: AppColors.primaryGlow(0.25),
-                          blurRadius: 12,
-                          spreadRadius: -4,
-                        ),
-                      ]
-                    : null,
               ),
               child: isUser
                   ? Text(
@@ -511,29 +381,10 @@ class _OptimizerMarkdown extends StatelessWidget {
 class _OptimizerAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 28,
-      height: 28,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.secondary, Color(0xFF0097A7)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.secondaryGlow(0.35),
-            blurRadius: 8,
-            spreadRadius: -2,
-          ),
-        ],
-      ),
-      child: const Icon(
-        Icons.auto_fix_high_rounded,
-        color: Colors.white,
-        size: 14,
-      ),
+    return const RFGradientBadge(
+      icon: Icons.auto_fix_high_rounded,
+      size: 28,
+      radius: AppRadius.sm,
     );
   }
 }

@@ -3,6 +3,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+
 import '../../models/models.dart';
 import '../../theme/app_theme.dart';
 import 'rf_widgets.dart';
@@ -28,8 +29,8 @@ class SessionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final day = DateFormat('d').format(session.date);
-    final month = DateFormat('MMM').format(session.date).toUpperCase();
-    final weekday = DateFormat('EEE').format(session.date).toUpperCase();
+    final month = DateFormat('MMM').format(session.date);
+    final weekday = DateFormat('EEE').format(session.date);
     final volume = session.totalVolume;
     final volStr = volume >= 1000
         ? '${(volume / 1000).toStringAsFixed(1)}k'
@@ -55,45 +56,47 @@ class SessionCard extends StatelessWidget {
             ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 48, maxWidth: 64),
               child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: AppSpacing.md),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.08),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(AppRadius.lg),
-                  bottomLeft: Radius.circular(AppRadius.lg),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: AppSpacing.md,
                 ),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    weekday,
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                    ),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.08),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(AppRadius.lg),
+                    bottomLeft: Radius.circular(AppRadius.lg),
                   ),
-                  Text(
-                    day,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      height: 1.1,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      weekday,
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  Text(
-                    month,
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
+                    Text(
+                      day,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        height: 1.1,
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                    Text(
+                      month,
+                      style: const TextStyle(
+                        color: AppColors.primarySoft,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             // Main info
@@ -118,7 +121,7 @@ class SessionCard extends StatelessWidget {
                           const Icon(
                             Icons.favorite_rounded,
                             size: 12,
-                            color: Color(0xFF4ECDC4),
+                            color: AppColors.health,
                           ),
                         ],
                       ],
@@ -128,9 +131,7 @@ class SessionCard extends StatelessWidget {
                       spacing: 4,
                       runSpacing: 4,
                       children: exerciseNames
-                          .map(
-                            (n) => RFChip(label: n, small: true),
-                          )
+                          .map((n) => RFChip(label: n, small: true))
                           .toList(),
                     ),
                   ],
@@ -288,7 +289,7 @@ class RecentSessionTile extends StatelessWidget {
               ),
               child: const Icon(
                 Icons.fitness_center_rounded,
-                color: AppColors.primary,
+                color: AppColors.primarySoft,
                 size: 20,
               ),
             ),
@@ -396,7 +397,6 @@ class RoutineCard extends StatelessWidget {
                 ),
                 if (onEdit != null || onDelete != null)
                   PopupMenuButton<String>(
-                    color: AppColors.cardHigh,
                     icon: const Icon(
                       Icons.more_vert_rounded,
                       color: AppColors.textSoft,
@@ -407,10 +407,7 @@ class RoutineCard extends StatelessWidget {
                     },
                     itemBuilder: (_) => [
                       if (onEdit != null)
-                        const PopupMenuItem(
-                          value: 'edit',
-                          child: Text('Edit'),
-                        ),
+                        const PopupMenuItem(value: 'edit', child: Text('Edit')),
                       if (onDelete != null)
                         const PopupMenuItem(
                           value: 'delete',
@@ -449,27 +446,10 @@ class RoutineCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                GestureDetector(
-                  onTap: onStart,
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primaryGlow(0.4),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.play_arrow_rounded,
-                      color: Colors.white,
-                      size: 22,
-                    ),
-                  ),
+                IconButton.filled(
+                  tooltip: 'Start routine',
+                  onPressed: onStart,
+                  icon: const Icon(Icons.play_arrow_rounded),
                 ),
               ],
             ),
@@ -547,15 +527,12 @@ class TargetCard extends StatelessWidget {
             children: [
               Text(
                 '${target.currentValue.toStringAsFixed(1)} / ${target.targetValue.toStringAsFixed(1)}',
-                style: const TextStyle(
-                  color: AppColors.textSoft,
-                  fontSize: 12,
-                ),
+                style: const TextStyle(color: AppColors.textSoft, fontSize: 12),
               ),
               Text(
                 '${pct.toStringAsFixed(0)}%',
                 style: const TextStyle(
-                  color: AppColors.primary,
+                  color: AppColors.primarySoft,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
@@ -568,7 +545,11 @@ class TargetCard extends StatelessWidget {
             const SizedBox(height: 6),
             Row(
               children: [
-                const Icon(Icons.schedule_rounded, size: 11, color: AppColors.textMuted),
+                const Icon(
+                  Icons.schedule_rounded,
+                  size: 11,
+                  color: AppColors.textMuted,
+                ),
                 const SizedBox(width: 4),
                 Text(
                   'Est. $etaStr',
@@ -616,9 +597,7 @@ class ExerciseCard extends StatelessWidget {
           color: selected
               ? AppColors.primary.withValues(alpha: 0.12)
               : Colors.transparent,
-          border: Border(
-            bottom: BorderSide(color: AppColors.divider),
-          ),
+          border: Border(bottom: BorderSide(color: AppColors.divider)),
         ),
         child: Row(
           children: [
@@ -675,7 +654,7 @@ class ExerciseCard extends StatelessWidget {
                     child: Icon(
                       Icons.check_circle_rounded,
                       size: 20,
-                      color: AppColors.primary,
+                      color: AppColors.primarySoft,
                     ),
                   ),
               ],

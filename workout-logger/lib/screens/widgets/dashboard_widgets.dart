@@ -2,6 +2,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 import '../../models/models.dart';
 import '../../services/settings_provider.dart';
 import '../../theme/app_theme.dart';
@@ -20,10 +21,15 @@ class WeekActivityStrip extends StatelessWidget {
     final today = DateTime.now();
     // Weekday 1=Mon … 7=Sun; align strip Mon→Sun
     final todayMidnight = DateTime(today.year, today.month, today.day);
-    final startOfWeek = todayMidnight.subtract(Duration(days: today.weekday - 1));
+    final startOfWeek = todayMidnight.subtract(
+      Duration(days: today.weekday - 1),
+    );
     final startOfNextWeek = startOfWeek.add(const Duration(days: 7));
     final trainedDays = sessions
-        .where((s) => !s.date.isBefore(startOfWeek) && s.date.isBefore(startOfNextWeek))
+        .where(
+          (s) =>
+              !s.date.isBefore(startOfWeek) && s.date.isBefore(startOfNextWeek),
+        )
         .map((s) => s.date.weekday)
         .toSet();
 
@@ -47,34 +53,30 @@ class WeekActivityStrip extends StatelessWidget {
                 color: trained
                     ? AppColors.primary
                     : isToday
-                        ? AppColors.primary.withValues(alpha: 0.15)
-                        : AppColors.card,
+                    ? AppColors.primary.withValues(alpha: 0.15)
+                    : AppColors.card,
                 border: Border.all(
                   color: isToday
                       ? AppColors.primary
                       : trained
-                          ? AppColors.primary
-                          : AppColors.glassBorder,
+                      ? AppColors.primary
+                      : AppColors.glassBorder,
                   width: isToday ? 2 : 1,
                 ),
-                boxShadow: trained
-                    ? [
-                        BoxShadow(
-                          color: AppColors.primaryGlow(0.4),
-                          blurRadius: 8,
-                        ),
-                      ]
-                    : null,
               ),
               child: trained
-                  ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+                  ? const Icon(
+                      Icons.check_rounded,
+                      size: 14,
+                      color: Colors.white,
+                    )
                   : null,
             ),
             const SizedBox(height: 4),
             Text(
               labels[i],
               style: TextStyle(
-                color: isToday ? AppColors.primary : AppColors.textMuted,
+                color: isToday ? AppColors.primarySoft : AppColors.textMuted,
                 fontSize: 10,
                 fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
               ),
@@ -248,7 +250,7 @@ class RecentWorkoutsSection extends StatelessWidget {
             onPressed: onSeeAll,
             child: const Text(
               'See All',
-              style: TextStyle(color: AppColors.primary, fontSize: 13),
+              style: TextStyle(color: AppColors.primarySoft, fontSize: 13),
             ),
           ),
         ),

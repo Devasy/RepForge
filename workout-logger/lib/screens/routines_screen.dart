@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 import '../models/models.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
@@ -10,6 +11,7 @@ import 'programs/program_workout_navigation.dart';
 import 'routine_optimizer_screen.dart';
 import 'widgets/rf_widgets.dart';
 import 'widgets/routine_creator.dart';
+import 'widgets/rf_dialogs.dart';
 
 class RoutinesScreen extends StatelessWidget {
   const RoutinesScreen({super.key});
@@ -103,7 +105,7 @@ class RoutinesScreen extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.add_rounded, color: AppColors.primary),
+                Icon(Icons.add_rounded, color: AppColors.primarySoft),
                 SizedBox(width: 4),
                 Text(
                   'New',
@@ -213,13 +215,8 @@ class RoutinesScreen extends StatelessWidget {
           .where((s) => s.routineId == routine.id)
           .length;
       if (count < 3) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Log "${routine.name}" at least 3 times so the optimizer has enough data to work with.',
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
+        context.showRFSnackBar(
+          'Log "${routine.name}" at least 3 times so the optimizer has enough data to work with.',
         );
         return;
       }
@@ -337,7 +334,7 @@ class _TrainingCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(icon, color: AppColors.primary, size: 24),
+            Icon(icon, color: AppColors.primarySoft, size: 24),
             const Spacer(),
             _TrainingOptions(
               title: title,
