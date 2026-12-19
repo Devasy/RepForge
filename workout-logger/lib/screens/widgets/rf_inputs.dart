@@ -1,6 +1,7 @@
 // rf_inputs.dart — RepForge form input widgets
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -334,6 +335,168 @@ class RFToggle extends StatelessWidget {
     required this.options,
     required this.selectedIndex,
     required this.onChanged,
+    this.disabled = const {},
+    this.width,
+  });
+
+  final List<String> options;
+  final int selectedIndex;
+
+  /// Null disables the whole group.
+  final ValueChanged<int>? onChanged;
+
+  /// Indexes that cannot be picked.
+  final Set<int> disabled;
+
+  /// Required under an [IntrinsicHeight], where a [LayoutBuilder] cannot measure.
+  final double? width;
+
+  static const double _height = 48;
+  static const double _gap = 2;
+  static const double _inset = 8;
+  static const TextStyle _style = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+  );
+
+  @override
+  Widget build(BuildContext context) => width == null
+      ? LayoutBuilder(
+          builder: (context, constraints) =>
+              _rows(_columnsFor(context, constraints.maxWidth)),
+        )
+      : _rows(_columnsFor(context, width!));
+
+  Widget _rows(int columns) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (var start = 0; start < options.length; start += columns) ...[
+        if (start > 0) const SizedBox(height: _gap),
+        _row(start, columns),
+      ],
+    ],
+  );
+
+  // Large text moves options onto more rows instead of shrinking the labels.
+  int _columnsFor(BuildContext context, double width) {
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    var widest = 0.0;
+    for (final option in options) {
+      painter
+        ..text = TextSpan(text: option, style: _style)
+        ..layout();
+      widest = math.max(widest, painter.width);
+    }
+    painter.dispose();
+    for (var columns = options.length; columns > 1; columns--) {
+      if (options.length % columns != 0) continue;
+      if (widest + _inset <= (width - _gap * (columns - 1)) / columns) {
+        return columns;
+      }
+    }
+    return 1;
+  }
+
+  Widget _row(int start, int columns) => Row(
+    children: [
+      for (var i = start; i < start + columns; i++) ...[
+        if (i > start) const SizedBox(width: _gap),
+        Expanded(
+          child: _ToggleSegment(
+            label: options[i],
+            style: _style,
+            selected: i == selectedIndex,
+            radius: _radiusFor(i, columns),
+            onTap: onChanged == null || disabled.contains(i)
+                ? null
+                : () => onChanged!(i),
+          ),
+        ),
+      ],
+    ],
+  );
+
+  BorderRadius _radiusFor(int i, int columns) {
+    const outer = Radius.circular(_height / 2);
+    const inner = Radius.circular(AppRadius.sm);
+    if (i == selectedIndex) return const BorderRadius.all(outer);
+    final top = i < columns;
+    final bottom = i >= options.length - columns;
+    final left = i % columns == 0;
+    final right = i % columns == columns - 1;
+    return BorderRadius.only(
+      topLeft: top && left ? outer : inner,
+      topRight: top && right ? outer : inner,
+      bottomLeft: bottom && left ? outer : inner,
+      bottomRight: bottom && right ? outer : inner,
+    );
+  }
+}
+
+class _ToggleSegment extends StatelessWidget {
+  const _ToggleSegment({
+    required this.label,
+    required this.style,
+    required this.selected,
+    required this.radius,
+    required this.onTap,
+  });
+
+  final String label;
+  final TextStyle style;
+  final bool selected;
+  final BorderRadius radius;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    enabled: onTap != null,
+    selected: selected,
+    inMutuallyExclusiveGroup: true,
+    child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: AnimatedContainer(
+          duration: AppDurations.normal,
+          curve: Curves.easeOutCubic,
+          constraints: const BoxConstraints(minHeight: RFToggle._height),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? AppColors.primary : AppColors.glass3,
+            borderRadius: radius,
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: style.copyWith(
+              color: selected
+                  ? Colors.white
+                  : onTap == null
+                  ? AppColors.textFaint
+                  : AppColors.textSoft,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+// ── RFCompactToggle ───────────────────────────────────────────────────────────
+// Small pill switch for chart corners; use [RFToggle] where there is full width.
+class RFCompactToggle extends StatelessWidget {
+  const RFCompactToggle({
+    super.key,
+    required this.options,
+    required this.selectedIndex,
+    required this.onChanged,
   });
 
   final List<String> options;
@@ -341,62 +504,50 @@ class RFToggle extends StatelessWidget {
   final ValueChanged<int> onChanged;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      for (final (i, option) in options.indexed) ...[
-        if (i > 0) const SizedBox(width: 2),
-        Expanded(child: _segment(i, option)),
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(3),
+    decoration: BoxDecoration(
+      color: AppColors.glass2,
+      borderRadius: BorderRadius.circular(AppRadius.full),
+      border: Border.all(color: AppColors.glassBorder),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (i, option) in options.indexed)
+          _segment(option, i == selectedIndex, () => onChanged(i)),
       ],
-    ],
+    ),
   );
 
-  Widget _segment(int i, String option) {
-    final selected = i == selectedIndex;
-    final radius = selected
-        ? BorderRadius.circular(_height / 2)
-        : BorderRadius.horizontal(
-            left: Radius.circular(i == 0 ? _height / 2 : AppRadius.sm),
-            right: Radius.circular(
-              i == options.length - 1 ? _height / 2 : AppRadius.sm,
-            ),
-          );
-    return Semantics(
-      button: true,
-      selected: selected,
-      inMutuallyExclusiveGroup: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: () => onChanged(i),
-          borderRadius: radius,
+  Widget _segment(String option, bool selected, VoidCallback onTap) =>
+      Semantics(
+        button: true,
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
           child: AnimatedContainer(
-            duration: AppDurations.normal,
-            curve: Curves.easeOutCubic,
-            constraints: const BoxConstraints(minHeight: _height),
-            alignment: Alignment.center,
+            duration: AppDurations.fast,
+            curve: Curves.easeOut,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(
-              color: selected ? AppColors.primary : AppColors.glass3,
-              borderRadius: radius,
+              color: selected ? AppColors.primary : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadius.full),
             ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                option,
-                style: TextStyle(
-                  fontFamily: 'Geist',
-                  color: selected ? Colors.white : AppColors.textSoft,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
+            child: Text(
+              option,
+              style: TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : AppColors.textSoft,
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  static const double _height = 48;
+      );
 }
 
 // ── RFDropdown ────────────────────────────────────────────────────────────────

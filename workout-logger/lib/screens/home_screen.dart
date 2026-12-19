@@ -270,41 +270,43 @@ class _DashboardTab extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              dateStr,
-              style: TextStyle(
-                fontFamily: 'Geist',
-                fontSize: 12,
-                color: AppColors.textMuted,
-                fontWeight: FontWeight.w500,
-                letterSpacing: 0.3,
-              ),
-            ),
-            const SizedBox(height: 4),
-            RichText(
-              text: TextSpan(
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                dateStr,
                 style: TextStyle(
                   fontFamily: 'Geist',
-                  fontSize: 28,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                  letterSpacing: -1.12,
-                  height: 1.05,
+                  fontSize: 12,
+                  color: AppColors.textMuted,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 0.3,
                 ),
-                children: [
-                  TextSpan(text: '${_greeting()}\n'),
-                  TextSpan(
-                    text:
-                        '${context.watch<SettingsProvider>().userName ?? 'You'}.',
-                    style: const TextStyle(color: AppColors.textMuted),
-                  ),
-                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              RichText(
+                text: TextSpan(
+                  style: TextStyle(
+                    fontFamily: 'Geist',
+                    fontSize: 28,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                    letterSpacing: -1.12,
+                    height: 1.05,
+                  ),
+                  children: [
+                    TextSpan(text: '${_greeting()}\n'),
+                    TextSpan(
+                      text:
+                          '${context.watch<SettingsProvider>().userName ?? 'You'}.',
+                      style: const TextStyle(color: AppColors.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         Row(
           children: [

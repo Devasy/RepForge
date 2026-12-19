@@ -7,6 +7,7 @@ import '../../theme/app_theme.dart';
 import '../../services/extended_exercise_library.dart';
 import 'body_heatmap.dart';
 import 'muscle_intensity_map.dart';
+import 'rf_inputs.dart';
 
 enum MusclePhase { stretched, contracted }
 
@@ -57,21 +58,13 @@ class _ExerciseMuscleMapState extends State<ExerciseMuscleMap> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (motion != null) ...[
-            Center(
-              child: SegmentedButton<MusclePhase>(
-                segments: const [
-                  ButtonSegment(
-                    value: MusclePhase.stretched,
-                    label: Text('Stretched'),
-                  ),
-                  ButtonSegment(
-                    value: MusclePhase.contracted,
-                    label: Text('Contracted'),
-                  ),
-                ],
-                selected: {_phase},
-                onSelectionChanged: (value) =>
-                    setState(() => _phase = value.single),
+            RFToggle(
+              options: const ['Stretched', 'Contracted'],
+              selectedIndex: _phase == MusclePhase.stretched ? 0 : 1,
+              onChanged: (i) => setState(
+                () => _phase = i == 0
+                    ? MusclePhase.stretched
+                    : MusclePhase.contracted,
               ),
             ),
             const SizedBox(height: 12),

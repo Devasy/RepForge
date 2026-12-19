@@ -6,19 +6,25 @@ import 'package:repforge/screens/widgets/rf_shell.dart';
 import 'package:repforge/screens/widgets/rf_widgets.dart';
 import 'package:repforge/theme/app_theme.dart';
 
-Future<void> _pump(WidgetTester tester, Widget child, {double scale = 1}) =>
-    tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.darkTheme,
-        home: MediaQuery(
-          data: MediaQueryData(
-            size: const Size(360, 800),
-            textScaler: TextScaler.linear(scale),
-          ),
-          child: Scaffold(body: child),
+const _viewport = Size(360, 800);
+
+Future<void> _pump(WidgetTester tester, Widget child, {double scale = 1}) {
+  tester.view.physicalSize = _viewport;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  return tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.darkTheme,
+      home: MediaQuery(
+        data: MediaQueryData(
+          size: _viewport,
+          textScaler: TextScaler.linear(scale),
         ),
+        child: Scaffold(body: child),
       ),
-    );
+    ),
+  );
+}
 
 double _contrast(Color a, Color b) {
   final x = a.computeLuminance() + 0.05;
@@ -89,7 +95,7 @@ void main() {
     expect(find.text('Details'), findsNothing);
   });
 
-  testWidgets('toggle reports taps and fits four options at 2x text', (
+  testWidgets('toggle keeps 2x labels full size by adding rows', (
     tester,
   ) async {
     int? picked;
@@ -103,6 +109,11 @@ void main() {
       scale: 2,
     );
     expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.text('Exercises')).height, greaterThan(27));
+    expect(
+      tester.getTopLeft(find.text('Targets')).dy,
+      greaterThan(tester.getTopLeft(find.text('Overview')).dy),
+    );
     await tester.tap(find.text('Targets'));
     expect(picked, 2);
   });
@@ -115,7 +126,22 @@ void main() {
     final track = tester.getRect(find.byType(RFProgressBar));
     final fill = tester.getRect(find.byType(AnimatedContainer));
     expect(fill.left, track.left);
-    expect(track.width, 800);
+    expect(track.width, _viewport.width);
     expect(fill.width, track.width / 2);
+  });
+
+  testWidgets('a disabled toggle option ignores taps', (tester) async {
+    int? picked;
+    await _pump(
+      tester,
+      RFToggle(
+        options: const ['Resistance', 'Stretch'],
+        selectedIndex: 0,
+        disabled: const {1},
+        onChanged: (i) => picked = i,
+      ),
+    );
+    await tester.tap(find.text('Stretch'));
+    expect(picked, isNull);
   });
 }

@@ -8,6 +8,7 @@ import '../../services/settings_provider.dart';
 import '../../theme/app_theme.dart';
 import 'rf_shell.dart';
 import 'time_exercise_card.dart';
+import 'rf_inputs.dart';
 
 // ── ExerciseInputSection ──────────────────────────────────────────────────────
 // Suggestion card, weight/reps inputs, dropset, session history, program meta.
@@ -125,29 +126,21 @@ class ExerciseInputSection extends StatelessWidget {
 
         if (bodyweight) ...[
           if (isAssistedBodyweightExercise(exerciseId))
-            SizedBox(
-              height:
-                  48 +
-                  (MediaQuery.textScalerOf(context).scale(24) - 24).clamp(
-                    0.0,
-                    double.infinity,
-                  ),
-              child: SegmentedButton<WorkoutLoadMode>(
-                segments: const [
-                  ButtonSegment(
-                    value: WorkoutLoadMode.assisted,
-                    label: Text('Assisted'),
-                  ),
-                  ButtonSegment(
-                    value: WorkoutLoadMode.weighted,
-                    label: Text('Weighted'),
-                  ),
-                ],
-                selected: {mode},
-                onSelectionChanged: onLoadModeChanged == null
-                    ? null
-                    : (selection) => onLoadModeChanged!(selection.single),
-              ),
+            RFToggle(
+              width: contentWidth,
+              options: const ['Assisted', 'Weighted'],
+              selectedIndex: switch (mode) {
+                WorkoutLoadMode.assisted => 0,
+                WorkoutLoadMode.weighted => 1,
+                _ => -1,
+              },
+              onChanged: onLoadModeChanged == null
+                  ? null
+                  : (i) => onLoadModeChanged!(
+                      i == 0
+                          ? WorkoutLoadMode.assisted
+                          : WorkoutLoadMode.weighted,
+                    ),
             ),
           const SizedBox(height: 8),
           Text(

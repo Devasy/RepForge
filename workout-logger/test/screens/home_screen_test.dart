@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:repforge/screens/home_screen.dart';
@@ -61,5 +62,34 @@ void main() {
 
     // RoutinesScreen should be displayed in IndexedStack
     expect(find.byType(RoutinesScreen), findsOneWidget);
+  });
+
+  testWidgets('header fits a 320 px phone with a long name', (tester) async {
+    for (final family in ['Geist', 'GeistMono']) {
+      final font = rootBundle.load('assets/fonts/$family-Variable.ttf');
+      await tester.runAsync(() => (FontLoader(family)..addFont(font)).load());
+    }
+    final storage = MockStorageService();
+    final settings = SettingsProvider(storage);
+    await settings.init();
+    await settings.setUserName('Bartholomew-Alexander');
+    final workout = WorkoutProvider(storage, mlService: MockMLService(), programManager: ProgramManager(storage));
+    await workout.init();
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(TestHarness.wrap(
+      const HomeScreen(),
+      storage: storage,
+      settingsProvider: settings,
+      workoutProvider: workout,
+      viewportSize: const Size(320, 800),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getRect(find.byTooltip('Open profile')).right,
+      lessThanOrEqualTo(320),
+    );
   });
 }

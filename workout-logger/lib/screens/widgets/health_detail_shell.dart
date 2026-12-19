@@ -8,6 +8,7 @@ import '../../models/sleep_hr_models.dart';
 import '../../theme/app_theme.dart';
 import 'rf_widgets.dart';
 import 'rf_shell.dart';
+import 'rf_inputs.dart';
 
 class HealthDetailShell extends StatelessWidget {
   const HealthDetailShell({
@@ -49,9 +50,13 @@ class HealthDetailShell extends StatelessWidget {
                 const SizedBox(height: 8),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: _GranularityToggle(
-                    value: granularity,
-                    onChanged: onGranularityChanged,
+                  child: RFToggle(
+                    options: [
+                      for (final g in HealthGranularity.values) g.label,
+                    ],
+                    selectedIndex: granularity.index,
+                    onChanged: (i) =>
+                        onGranularityChanged(HealthGranularity.values[i]),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -156,61 +161,6 @@ class _NavArrow extends StatelessWidget {
               ? AppColors.textMuted
               : AppColors.textFaint.withValues(alpha: 0.4),
         ),
-      ),
-    );
-  }
-}
-
-class _GranularityToggle extends StatelessWidget {
-  const _GranularityToggle({required this.value, required this.onChanged});
-
-  final HealthGranularity value;
-  final ValueChanged<HealthGranularity> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: AppColors.glass2,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.glassBorder),
-      ),
-      child: Row(
-        children: HealthGranularity.values.map((g) {
-          final active = g == value;
-          return Expanded(
-            child: GestureDetector(
-              onTap: () => onChanged(g),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOut,
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  color: active
-                      ? AppColors.primary.withValues(alpha: 0.16)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(9),
-                  border: active
-                      ? Border.all(
-                          color: AppColors.primary.withValues(alpha: 0.5),
-                        )
-                      : Border.all(color: Colors.transparent),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  g.label,
-                  style: TextStyle(
-                    fontFamily: 'Geist',
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: active ? AppColors.textPrimary : AppColors.textMuted,
-                  ),
-                ),
-              ),
-            ),
-          );
-        }).toList(),
       ),
     );
   }

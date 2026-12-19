@@ -14,6 +14,7 @@ import '../../services/ai/gemini_ai_service.dart';
 import '../../theme/app_theme.dart';
 import 'rf_widgets.dart';
 import '../ai_coach_screen.dart';
+import 'rf_inputs.dart';
 
 enum _ChartMode { volume, sets }
 
@@ -806,10 +807,12 @@ class _ChartSection extends StatelessWidget {
                   ),
                 ),
               ),
-              _ChartModeToggle(
-                value: chartMode,
-                onChanged: onChartModeChanged,
-                isTimeBased: isTimeBased,
+              RFCompactToggle(
+                options: [isTimeBased ? 'Hold' : 'Volume', 'Sets'],
+                selectedIndex: chartMode == _ChartMode.volume ? 0 : 1,
+                onChanged: (i) => onChartModeChanged(
+                  i == 0 ? _ChartMode.volume : _ChartMode.sets,
+                ),
               ),
             ],
           ),
@@ -831,60 +834,6 @@ class _ChartSection extends StatelessWidget {
             _SetProgressionChart(
               setProgression: setProgression,
               isTimeBased: isTimeBased,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ChartModeToggle extends StatelessWidget {
-  const _ChartModeToggle({
-    required this.value,
-    required this.onChanged,
-    this.isTimeBased = false,
-  });
-  final _ChartMode value;
-  final ValueChanged<_ChartMode> onChanged;
-  final bool isTimeBased;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: AppColors.glass2,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.glassBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final mode in _ChartMode.values)
-            GestureDetector(
-              onTap: () => onChanged(mode),
-              child: AnimatedContainer(
-                duration: AppDurations.fast,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: mode == value ? AppColors.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(7),
-                ),
-                child: Text(
-                  mode == _ChartMode.volume
-                      ? (isTimeBased ? 'Hold' : 'Volume')
-                      : 'Sets',
-                  style: TextStyle(
-                    fontFamily: 'GeistMono',
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: mode == value ? Colors.white : AppColors.textMuted,
-                  ),
-                ),
-              ),
             ),
         ],
       ),
@@ -1474,9 +1423,14 @@ class _SetProgressionChartState extends State<_SetProgressionChart> {
                     ),
                   ],
                 ),
-                _SetModeToggle(
-                  value: _mode,
-                  onChanged: (m) => setState(() => _mode = m),
+                RFCompactToggle(
+                  options: const ['Recent', 'Weekly'],
+                  selectedIndex: _mode == _SetViewMode.recent ? 0 : 1,
+                  onChanged: (i) => setState(
+                    () => _mode = i == 0
+                        ? _SetViewMode.recent
+                        : _SetViewMode.weekly,
+                  ),
                 ),
               ],
             ),
@@ -1643,52 +1597,6 @@ class _ToggleLegend extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// ── Recent / Weekly mode toggle ───────────────────────────────────────────────
-
-class _SetModeToggle extends StatelessWidget {
-  const _SetModeToggle({required this.value, required this.onChanged});
-  final _SetViewMode value;
-  final ValueChanged<_SetViewMode> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: AppColors.glass2,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.glassBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final mode in _SetViewMode.values)
-            GestureDetector(
-              onTap: () => onChanged(mode),
-              child: AnimatedContainer(
-                duration: AppDurations.fast,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: mode == value ? AppColors.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(5),
-                ),
-                child: Text(
-                  mode == _SetViewMode.recent ? 'Recent' : 'Weekly',
-                  style: TextStyle(
-                    fontFamily: 'GeistMono',
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: mode == value ? Colors.white : AppColors.textMuted,
-                  ),
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }

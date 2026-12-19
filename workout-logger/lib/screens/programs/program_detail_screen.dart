@@ -23,6 +23,7 @@ class ProgramDetailScreen extends StatefulWidget {
 
 class _ProgramDetailScreenState extends State<ProgramDetailScreen> {
   late TrainingProgram _program;
+  bool _deleting = false;
 
   @override
   void initState() {
@@ -37,58 +38,61 @@ class _ProgramDetailScreenState extends State<ProgramDetailScreen> {
 
     return ListenableBuilder(
       listenable: provider.programManager,
-      builder: (context, _) => Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: RFAppBar(
-          title: _program.name,
-          actions: [
-            PopupMenuButton<String>(
-              icon: const Icon(
-                Icons.more_vert_rounded,
-                color: AppColors.textSoft,
-              ),
-              tooltip: 'Program options',
-              onSelected: _handleMenuAction,
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'edit', child: Text('Edit program')),
-                PopupMenuItem(value: 'export', child: Text('Export JSON')),
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Text(
-                    'Delete',
-                    style: TextStyle(color: AppColors.error),
+      builder: (context, _) => AbsorbPointer(
+        absorbing: _deleting,
+        child: Scaffold(
+          backgroundColor: AppColors.background,
+          appBar: RFAppBar(
+            title: _program.name,
+            actions: [
+              PopupMenuButton<String>(
+                icon: const Icon(
+                  Icons.more_vert_rounded,
+                  color: AppColors.textSoft,
+                ),
+                tooltip: 'Program options',
+                onSelected: _handleMenuAction,
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Edit program')),
+                  PopupMenuItem(value: 'export', child: Text('Export JSON')),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(
+                      'Delete',
+                      style: TextStyle(color: AppColors.error),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        body: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(child: _buildHeader()),
-            if (provider.programManager.followedProgram?.id != _program.id)
-              SliverToBoxAdapter(
-                child: _FollowButton(onFollow: _followProgram),
+                ],
               ),
-            if (_program.phases.isNotEmpty)
-              SliverToBoxAdapter(child: _buildPhaseTimeline()),
-            const SliverToBoxAdapter(child: _WeeksHeading()),
-            SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) => ProgramWeekTile(
-                  key: ValueKey('week_$index'),
-                  week: _program.weeks[index],
-                  weekIndex: index,
-                  program: _program,
-                  provider: provider,
-                  onStartDay: _startProgramDayWorkout,
+            ],
+          ),
+          body: CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(child: _buildHeader()),
+              if (provider.programManager.followedProgram?.id != _program.id)
+                SliverToBoxAdapter(
+                  child: _FollowButton(onFollow: _followProgram),
                 ),
-                childCount: _program.weeks.length,
+              if (_program.phases.isNotEmpty)
+                SliverToBoxAdapter(child: _buildPhaseTimeline()),
+              const SliverToBoxAdapter(child: _WeeksHeading()),
+              SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => ProgramWeekTile(
+                    key: ValueKey('week_$index'),
+                    week: _program.weeks[index],
+                    weekIndex: index,
+                    program: _program,
+                    provider: provider,
+                    onStartDay: _startProgramDayWorkout,
+                  ),
+                  childCount: _program.weeks.length,
+                ),
               ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xxl)),
-          ],
+              const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xxl)),
+            ],
+          ),
         ),
       ),
     );
@@ -378,10 +382,25 @@ class _ProgramDetailScreenState extends State<ProgramDetailScreen> {
       isDanger: true,
     );
     if (confirmed != true || !mounted) return;
-    await context.read<WorkoutProvider>().programManager.deleteProgram(
-      _program.id,
-    );
-    if (mounted) Navigator.pop(context);
+    final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
+    setState(() => _deleting = true);
+    try {
+      await context.read<WorkoutProvider>().programManager.deleteProgram(
+        _program.id,
+      );
+      // Close this page only, never whatever was opened on top of it.
+      if (route != null && route.isActive) {
+        route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _deleting = false);
+      context.showRFSnackBar(
+        'Could not delete program. Please try again.',
+        type: RFSnackBarType.error,
+      );
+    }
   }
 }
 

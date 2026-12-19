@@ -19,6 +19,7 @@ import '../../theme/app_theme.dart';
 import 'rf_widgets.dart';
 import 'body_heatmap.dart';
 import 'muscle_detail_sheet.dart';
+import 'rf_inputs.dart';
 
 class AnalyticsOverviewTab extends StatelessWidget {
   const AnalyticsOverviewTab({super.key});
@@ -202,33 +203,21 @@ class _VolumeTrendCardState extends State<_VolumeTrendCard> {
                   ],
                 ),
               ),
-              _RangeToggle(
-                value: _range,
-                onChanged: (r) => setState(() => _range = r),
+              RFCompactToggle(
+                options: [for (final r in _Range.values) r.label],
+                selectedIndex: _range.index,
+                onChanged: (i) => setState(() => _range = _Range.values[i]),
               ),
             ],
           ),
           if (hasTimedWork) ...[
             const SizedBox(height: 12),
-            SegmentedButton<_WorkMetric>(
-              expandedInsets: EdgeInsets.zero,
-              showSelectedIcon: false,
-              style: const ButtonStyle(
-                minimumSize: WidgetStatePropertyAll(Size(0, 44)),
+            RFToggle(
+              options: const ['Timed work', 'Load volume'],
+              selectedIndex: timed ? 0 : 1,
+              onChanged: (i) => setState(
+                () => _metric = i == 0 ? _WorkMetric.time : _WorkMetric.volume,
               ),
-              segments: const [
-                ButtonSegment(
-                  value: _WorkMetric.time,
-                  label: Text('Timed work'),
-                ),
-                ButtonSegment(
-                  value: _WorkMetric.volume,
-                  label: Text('Load volume'),
-                ),
-              ],
-              selected: {selectedMetric},
-              onSelectionChanged: (selection) =>
-                  setState(() => _metric = selection.single),
             ),
           ],
           if (timed && hasData) ...[
@@ -434,51 +423,6 @@ class _VolumeTrendCardState extends State<_VolumeTrendCard> {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _RangeToggle extends StatelessWidget {
-  const _RangeToggle({required this.value, required this.onChanged});
-  final _Range value;
-  final ValueChanged<_Range> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: AppColors.glass2,
-        borderRadius: BorderRadius.circular(AppRadius.full),
-        border: Border.all(color: AppColors.glassBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: _Range.values.map((r) {
-          final active = r == value;
-          return GestureDetector(
-            onTap: () => onChanged(r),
-            child: AnimatedContainer(
-              duration: AppDurations.fast,
-              curve: Curves.easeOut,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: active ? AppColors.primary : Colors.transparent,
-                borderRadius: BorderRadius.circular(AppRadius.full),
-              ),
-              child: Text(
-                r.label,
-                style: TextStyle(
-                  fontFamily: 'GeistMono',
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: active ? Colors.white : AppColors.textMuted,
-                ),
-              ),
-            ),
-          );
-        }).toList(),
       ),
     );
   }
