@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 import '../../services/ai/observability/langfuse_config.dart';
 import '../../services/ai/observability/langfuse_service.dart';
-import '../../theme/app_theme.dart';
-import 'rf_widgets.dart';
+import 'rf_group.dart';
 
 class DeveloperFeaturesSection extends StatelessWidget {
   const DeveloperFeaturesSection({super.key});
@@ -11,13 +11,11 @@ class DeveloperFeaturesSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final tracing = context.watch<LangfuseService?>();
     if (tracing == null) return const SizedBox.shrink();
-    return GlassCard(
-      child: ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.developer_mode, color: AppColors.primary),
-        title: const Text('Developer features'),
-        subtitle: Text('Langfuse · ${tracing.status}'),
-        trailing: const Icon(Icons.chevron_right),
+    return RFGroupSurface(
+      child: RFListRow(
+        icon: Icons.developer_mode_rounded,
+        title: 'Developer features',
+        subtitle: 'Langfuse · ${tracing.status}',
         onTap: () => showDialog<void>(
           context: context,
           builder: (_) => LangfuseSettingsDialog(service: tracing),

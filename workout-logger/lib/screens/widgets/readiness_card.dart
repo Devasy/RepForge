@@ -24,9 +24,12 @@ class ReadinessCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final manager = context.watch<ReadinessManager>();
     final snapshot = manager.snapshot;
-    debugPrint('[ReadinessCard] build: status=${manager.status} score=${snapshot?.score} band=${snapshot?.band}');
+    debugPrint(
+      '[ReadinessCard] build: status=${manager.status} score=${snapshot?.score} band=${snapshot?.band}',
+    );
 
-    final bool hasScore = manager.status == ReadinessStatus.ready &&
+    final bool hasScore =
+        manager.status == ReadinessStatus.ready &&
         snapshot != null &&
         snapshot.score != null &&
         snapshot.band != null;
@@ -48,7 +51,6 @@ class ReadinessCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: GlassCard(
-        glowColor: color,
         onTap: () => _showDetails(context, snapshot),
         semanticsLabel: 'Readiness ${snapshot.score} out of 100',
         child: Row(
@@ -61,7 +63,8 @@ class ReadinessCard extends StatelessWidget {
                 children: [
                   Text(
                     _headline(snapshot.band!),
-                    style: TextStyle(fontFamily: 'Geist', 
+                    style: TextStyle(
+                      fontFamily: 'Geist',
                       color: AppColors.textPrimary,
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -71,7 +74,8 @@ class ReadinessCard extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     _subtitle(snapshot),
-                    style: TextStyle(fontFamily: 'Geist', 
+                    style: TextStyle(
+                      fontFamily: 'Geist',
                       color: AppColors.textMuted,
                       fontSize: 12,
                     ),
@@ -93,34 +97,36 @@ class ReadinessCard extends StatelessWidget {
   }
 
   static Color _bandColor(ReadinessBand band) => switch (band) {
-        ReadinessBand.high => AppColors.success,
-        ReadinessBand.moderate => AppColors.warning,
-        ReadinessBand.low => AppColors.error,
-      };
+    ReadinessBand.high => AppColors.success,
+    ReadinessBand.moderate => AppColors.warning,
+    ReadinessBand.low => AppColors.error,
+  };
 
   static String _headline(ReadinessBand band) => switch (band) {
-        ReadinessBand.high => 'Primed — good day to push',
-        ReadinessBand.moderate => 'Train as planned',
-        ReadinessBand.low => 'Take it easy today',
-      };
+    ReadinessBand.high => 'Primed — good day to push',
+    ReadinessBand.moderate => 'Train as planned',
+    ReadinessBand.low => 'Take it easy today',
+  };
 
   /// One line of evidence from the weakest available component.
   static String _subtitle(ReadinessSnapshot s) {
     final parts = <(int, String)>[
-      if (s.sleepScore != null && s.sleepMinutes != null && s.sleepBaselineMinutes != null)
+      if (s.sleepScore != null &&
+          s.sleepMinutes != null &&
+          s.sleepBaselineMinutes != null)
         (
           s.sleepScore!,
-          'Sleep ${_fmtSleep(s.sleepMinutes!)} vs ${_fmtSleep(s.sleepBaselineMinutes!.round())} avg'
+          'Sleep ${_fmtSleep(s.sleepMinutes!)} vs ${_fmtSleep(s.sleepBaselineMinutes!.round())} avg',
         ),
       if (s.rhrScore != null && s.restingHr != null && s.rhrBaseline != null)
         (
           s.rhrScore!,
-          'Resting HR ${s.restingHr!.round()} vs ${s.rhrBaseline!.round()} avg'
+          'Resting HR ${s.restingHr!.round()} vs ${s.rhrBaseline!.round()} avg',
         ),
       if (s.hrvScore != null && s.hrvMs != null && s.hrvBaseline != null)
         (
           s.hrvScore!,
-          'HRV ${s.hrvMs!.round()}ms vs ${s.hrvBaseline!.round()}ms avg'
+          'HRV ${s.hrvMs!.round()}ms vs ${s.hrvBaseline!.round()}ms avg',
         ),
     ];
     if (parts.isEmpty) return 'Ready to train';
@@ -137,10 +143,6 @@ class ReadinessCard extends StatelessWidget {
   void _showDetails(BuildContext context, ReadinessSnapshot snapshot) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-      ),
       builder: (_) => _ReadinessDetailsSheet(snapshot: snapshot),
     );
   }
@@ -173,7 +175,8 @@ class _ScoreRing extends StatelessWidget {
           ),
           Text(
             '$score',
-            style: TextStyle(fontFamily: 'GeistMono', 
+            style: TextStyle(
+              fontFamily: 'GeistMono',
               color: AppColors.textPrimary,
               fontSize: 16,
               fontWeight: FontWeight.w700,
@@ -213,7 +216,8 @@ class _ReadinessDetailsSheet extends StatelessWidget {
             const SizedBox(height: 18),
             Text(
               'Readiness · ${snapshot.score}',
-              style: TextStyle(fontFamily: 'Geist', 
+              style: TextStyle(
+                fontFamily: 'Geist',
                 color: AppColors.textPrimary,
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
@@ -223,7 +227,11 @@ class _ReadinessDetailsSheet extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               'As of $time, from your watch via Health Connect',
-              style: TextStyle(fontFamily: 'Geist', color: AppColors.textMuted, fontSize: 12),
+              style: TextStyle(
+                fontFamily: 'Geist',
+                color: AppColors.textMuted,
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 18),
             if (snapshot.sleepScore != null)
@@ -252,7 +260,8 @@ class _ReadinessDetailsSheet extends StatelessWidget {
               'Each factor compares last night and this morning to your own '
               '14-day average — only dips below your normal lower the score. '
               'Accuracy improves after about 5 nights of watch data.',
-              style: TextStyle(fontFamily: 'Geist', 
+              style: TextStyle(
+                fontFamily: 'Geist',
                 color: AppColors.textFaint,
                 fontSize: 11,
                 height: 1.5,
@@ -264,7 +273,6 @@ class _ReadinessDetailsSheet extends StatelessWidget {
     );
   }
 }
-
 
 class _ComponentRow extends StatelessWidget {
   const _ComponentRow({
@@ -282,8 +290,8 @@ class _ComponentRow extends StatelessWidget {
     final color = score >= ReadinessCard._goodScore
         ? AppColors.success
         : score >= ReadinessCard._okScore
-            ? AppColors.warning
-            : AppColors.error;
+        ? AppColors.warning
+        : AppColors.error;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
@@ -294,7 +302,8 @@ class _ComponentRow extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: TextStyle(fontFamily: 'Geist', 
+                style: TextStyle(
+                  fontFamily: 'Geist',
                   color: AppColors.textSoft,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -302,7 +311,8 @@ class _ComponentRow extends StatelessWidget {
               ),
               Text(
                 value,
-                style: TextStyle(fontFamily: 'GeistMono', 
+                style: TextStyle(
+                  fontFamily: 'GeistMono',
                   color: AppColors.textMuted,
                   fontSize: 12,
                 ),

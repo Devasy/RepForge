@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../theme/app_theme.dart';
 
 class CalendarDayData {
@@ -38,19 +39,22 @@ class CalendarMonthGrid extends StatelessWidget {
       children: [
         Row(
           children: ['M', 'T', 'W', 'T', 'F', 'S', 'S']
-              .map((d) => Expanded(
-                    child: Center(
-                      child: Text(
-                        d,
-                        style: TextStyle(fontFamily: 'Geist', 
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textFaint,
-                          letterSpacing: 0.4,
-                        ),
+              .map(
+                (d) => Expanded(
+                  child: Center(
+                    child: Text(
+                      d,
+                      style: TextStyle(
+                        fontFamily: 'Geist',
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textFaint,
+                        letterSpacing: 0.4,
                       ),
                     ),
-                  ))
+                  ),
+                ),
+              )
               .toList(),
         ),
         const SizedBox(height: 8),
@@ -99,14 +103,18 @@ class CalendarMonthGrid extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 4),
-                const Text('PR',
-                    style: TextStyle(fontSize: 10, color: AppColors.textFaint)),
+                const Text(
+                  'PR',
+                  style: TextStyle(fontSize: 10, color: AppColors.textFaint),
+                ),
               ],
             ),
             Row(
               children: [
-                const Text('Less',
-                    style: TextStyle(fontSize: 10, color: AppColors.textFaint)),
+                const Text(
+                  'Less',
+                  style: TextStyle(fontSize: 10, color: AppColors.textFaint),
+                ),
                 const SizedBox(width: 6),
                 ...List.generate(4, (i) {
                   final Color c;
@@ -133,8 +141,10 @@ class CalendarMonthGrid extends StatelessWidget {
                   );
                 }),
                 const SizedBox(width: 6),
-                const Text('More',
-                    style: TextStyle(fontSize: 10, color: AppColors.textFaint)),
+                const Text(
+                  'More',
+                  style: TextStyle(fontSize: 10, color: AppColors.textFaint),
+                ),
               ],
             ),
           ],
@@ -191,29 +201,21 @@ class _DayCell extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           color: bg,
           border: border,
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.25),
-                    blurRadius: 8,
-                  ),
-                ]
-              : null,
         ),
         child: Stack(
           children: [
             Center(
               child: Text(
                 '$day',
-                style: TextStyle(fontFamily: 'GeistMono', 
+                style: TextStyle(
+                  fontFamily: 'GeistMono',
                   fontSize: 12,
-                  fontWeight:
-                      intensity > 0 ? FontWeight.w600 : FontWeight.w400,
+                  fontWeight: intensity > 0 ? FontWeight.w600 : FontWeight.w400,
                   color: intensity > 1
                       ? Colors.white
                       : isFuture
-                          ? AppColors.textFaint
-                          : AppColors.textPrimary,
+                      ? AppColors.textFaint
+                      : AppColors.textPrimary,
                 ),
               ),
             ),
@@ -227,12 +229,6 @@ class _DayCell extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: AppColors.success,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.success.withValues(alpha: 0.5),
-                        blurRadius: 4,
-                      ),
-                    ],
                   ),
                 ),
               ),

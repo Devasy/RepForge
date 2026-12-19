@@ -6,6 +6,7 @@ import '../../models/models.dart';
 import '../../services/mcp/mcp_activity.dart';
 import '../../theme/app_theme.dart';
 import '../widgets/rf_shell.dart';
+import '../widgets/rf_dialogs.dart';
 
 /// An AI Coach conversation fed by a paired desktop assistant.
 class McpActivityChat extends StatelessWidget {
@@ -19,24 +20,12 @@ class McpActivityChat extends StatelessWidget {
   final String chatId;
 
   Future<void> _delete(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete this activity chat?'),
-        content: const Text(
-          'This removes the saved chat and stops saving activity to it.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete chat'),
-          ),
-        ],
-      ),
+    final confirmed = await showRFConfirmDialog(
+      context,
+      title: 'Delete this activity chat?',
+      content: 'This removes the saved chat and stops saving activity to it.',
+      confirmText: 'Delete chat',
+      isDanger: true,
     );
     if (confirmed != true || !context.mounted) return;
     try {
@@ -44,8 +33,9 @@ class McpActivityChat extends StatelessWidget {
       if (context.mounted) Navigator.pop(context);
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not delete the activity chat.')),
+        context.showRFSnackBar(
+          'Could not delete the activity chat.',
+          type: RFSnackBarType.error,
         );
       }
     }

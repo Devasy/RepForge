@@ -16,7 +16,6 @@ void main() {
         home: Scaffold(
           body: GlassCard(
             accentBorder: true,
-            glowColor: Colors.purple,
             onTap: () => tapped = true,
             semanticsLabel: 'GlassCardButton',
             child: const Text('Glass Content'),
@@ -113,7 +112,7 @@ void main() {
     );
 
     expect(find.text('Chest'), findsOneWidget);
-    expect(find.text('WORKOUTS'), findsOneWidget);
+    expect(find.text('Workouts'), findsOneWidget);
     expect(find.text('100'), findsOneWidget);
     expect(find.text('50'), findsOneWidget);
   });

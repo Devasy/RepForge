@@ -1,6 +1,7 @@
 // program_week_tile.dart — Collapsible week card for ProgramDetailScreen
 
 import 'package:material_ui/material_ui.dart';
+
 import '../../models/models.dart';
 import '../../utils/program_weekday.dart';
 import '../../services/workout_provider.dart';
@@ -8,11 +9,11 @@ import '../../theme/app_theme.dart';
 
 // Phase colors shared across programs UI
 const List<Color> kProgramPhaseColors = [
-  AppColors.primary,
+  AppColors.primarySoft,
   AppColors.secondary,
-  Colors.orange,
-  Colors.pink,
-  Colors.green,
+  AppColors.warning,
+  AppColors.pink,
+  AppColors.success,
 ];
 
 class ProgramWeekTile extends StatefulWidget {
@@ -47,7 +48,7 @@ class _ProgramWeekTileState extends State<ProgramWeekTile> {
         : widget.program.phases.indexWhere((p) => p.id == phase.id);
     final phaseColor = phaseIdx >= 0
         ? kProgramPhaseColors[phaseIdx % kProgramPhaseColors.length]
-        : AppColors.primary;
+        : AppColors.primarySoft;
 
     return Container(
       margin: const EdgeInsets.fromLTRB(
@@ -61,7 +62,7 @@ class _ProgramWeekTileState extends State<ProgramWeekTile> {
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
           color: week.isDeload
-              ? Colors.amber.withValues(alpha: 0.4)
+              ? AppColors.warning.withValues(alpha: 0.4)
               : AppColors.glassBorder,
         ),
       ),
@@ -123,7 +124,7 @@ class _ProgramWeekTileState extends State<ProgramWeekTile> {
               height: 36,
               decoration: BoxDecoration(
                 color: phaseColor.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
+                shape: BoxShape.circle,
               ),
               alignment: Alignment.center,
               child: Text(
@@ -146,16 +147,15 @@ class _ProgramWeekTileState extends State<ProgramWeekTile> {
                         const Icon(
                           Icons.battery_charging_full_rounded,
                           size: 14,
-                          color: Colors.amber,
+                          color: AppColors.warning,
                         ),
                         const SizedBox(width: 4),
                         const Text(
-                          'DELOAD  ',
+                          'Deload  ',
                           style: TextStyle(
                             fontSize: 11,
-                            color: Colors.amber,
+                            color: AppColors.warning,
                             fontWeight: FontWeight.w700,
-                            letterSpacing: 0.8,
                           ),
                         ),
                       ],
@@ -187,7 +187,7 @@ class _ProgramWeekTileState extends State<ProgramWeekTile> {
                   '${((week.deloadIntensityFactor) * 100).round()}%',
                   style: const TextStyle(
                     fontSize: 12,
-                    color: Colors.amber,
+                    color: AppColors.warning,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -257,12 +257,11 @@ class _ProgramWeekTileState extends State<ProgramWeekTile> {
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Text(
-                  day.name.toUpperCase(),
+                  day.name,
                   style: const TextStyle(
                     fontSize: 11,
-                    color: AppColors.primary,
+                    color: AppColors.primarySoft,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
                   ),
                 ),
               ),
@@ -299,14 +298,6 @@ class _ProgramWeekTileState extends State<ProgramWeekTile> {
               onPressed: () => widget.onStartDay(day, week),
               icon: const Icon(Icons.play_arrow_rounded, size: 18),
               label: Text('Start ${day.name}'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                side: const BorderSide(color: AppColors.primary),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-              ),
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -335,12 +326,11 @@ class _ProgramWeekTileState extends State<ProgramWeekTile> {
           const Padding(
             padding: EdgeInsets.only(left: AppSpacing.sm, bottom: 2),
             child: Text(
-              'SUPERSET',
+              'Superset',
               style: TextStyle(
                 fontSize: 10,
                 color: AppColors.secondary,
                 fontWeight: FontWeight.w700,
-                letterSpacing: 0.6,
               ),
             ),
           ),

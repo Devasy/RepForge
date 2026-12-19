@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../../models/models.dart';
 import '../../theme/app_theme.dart';
 import 'rf_widgets.dart';
+import 'rf_shell.dart';
 
 /// Renders a list of [QuestionSpec]s as interactive chip cards and calls
 /// [onSubmit] with all answers when the user taps "Continue".
@@ -70,18 +71,13 @@ class _RFQuestionCardState extends State<RFQuestionCard> {
         children: [
           Row(
             children: [
-              const Icon(Icons.help_outline_rounded,
-                  size: 14, color: AppColors.secondary),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                'QUICK QUESTIONS',
-                style: TextStyle(fontFamily: 'Geist', 
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.2,
-                  color: AppColors.secondary,
-                ),
+              const Icon(
+                Icons.help_outline_rounded,
+                size: 14,
+                color: AppColors.secondary,
               ),
+              const SizedBox(width: AppSpacing.xs),
+              const RFLabel('Quick questions'),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
@@ -111,10 +107,7 @@ class _RFQuestionCardState extends State<RFQuestionCard> {
           const SizedBox(height: AppSpacing.md),
           SizedBox(
             width: double.infinity,
-            child: GlowButton(
-              label: 'Continue',
-              onPressed: _submit,
-            ),
+            child: GlowButton(label: 'Continue', onPressed: _submit),
           ),
         ],
       ),
@@ -142,7 +135,8 @@ class _QuestionBlock extends StatelessWidget {
       children: [
         Text(
           spec.question,
-          style: TextStyle(fontFamily: 'Geist', 
+          style: TextStyle(
+            fontFamily: 'Geist',
             fontSize: 13,
             fontWeight: FontWeight.w600,
             color: AppColors.textPrimary,
@@ -166,13 +160,15 @@ class _QuestionBlock extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           TextField(
             controller: controller,
-            style: TextStyle(fontFamily: 'Geist', 
+            style: TextStyle(
+              fontFamily: 'Geist',
               fontSize: 13,
               color: AppColors.textPrimary,
             ),
             decoration: InputDecoration(
               hintText: 'Or type your own answer…',
-              hintStyle: TextStyle(fontFamily: 'Geist', 
+              hintStyle: TextStyle(
+                fontFamily: 'Geist',
                 fontSize: 12,
                 color: AppColors.textFaint,
               ),
@@ -188,8 +184,10 @@ class _QuestionBlock extends StatelessWidget {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadius.sm),
-                borderSide:
-                    const BorderSide(color: AppColors.secondary, width: 1.5),
+                borderSide: const BorderSide(
+                  color: AppColors.secondary,
+                  width: 1.5,
+                ),
               ),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.sm,
@@ -242,7 +240,8 @@ class _OptionChip extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: TextStyle(fontFamily: 'Geist', 
+          style: TextStyle(
+            fontFamily: 'Geist',
             fontSize: 12,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
             color: selected ? AppColors.secondary : AppColors.textSoft,

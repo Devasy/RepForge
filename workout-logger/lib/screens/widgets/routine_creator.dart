@@ -12,6 +12,7 @@ import 'rf_widgets.dart';
 import 'rf_cards.dart';
 import 'rf_dialogs.dart';
 import 'workout_conflict_dialog.dart';
+import 'rf_shell.dart';
 
 // ── Start routine workout (shared helper) ─────────────────────────────────────
 Future<void> startRoutineWorkoutFlow(
@@ -77,25 +78,9 @@ class _CreateRoutineScreenState extends State<CreateRoutineScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        title: Text(
-          isEditing ? 'Edit Routine' : 'New Routine',
-          style: const TextStyle(color: AppColors.textPrimary),
-        ),
-        iconTheme: const IconThemeData(color: AppColors.textSoft),
-        actions: [
-          TextButton(
-            onPressed: _save,
-            child: const Text(
-              'Save',
-              style: TextStyle(
-                color: AppColors.primary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
+      appBar: RFAppBar(
+        title: isEditing ? 'Edit routine' : 'New routine',
+        actions: [RFHeaderAction(label: 'Save', onPressed: _save)],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -126,10 +111,7 @@ class _CreateRoutineScreenState extends State<CreateRoutineScreen> {
                     onTap: () => setState(() => _selectedIds.clear()),
                     child: const Text(
                       'Clear All',
-                      style: TextStyle(
-                        color: AppColors.error,
-                        fontSize: 12,
-                      ),
+                      style: TextStyle(color: AppColors.error, fontSize: 12),
                     ),
                   ),
               ],
@@ -146,14 +128,14 @@ class _CreateRoutineScreenState extends State<CreateRoutineScreen> {
               ),
               itemCount: _selectedIds.length + 1,
               onReorderItem: (old, next) {
-                if (old >= _selectedIds.length ||
-                    next > _selectedIds.length) {
+                if (old >= _selectedIds.length || next > _selectedIds.length) {
                   return;
                 }
                 setState(() {
                   final item = _selectedIds.removeAt(old);
-                  final targetIndex =
-                      next > _selectedIds.length ? _selectedIds.length : next;
+                  final targetIndex = next > _selectedIds.length
+                      ? _selectedIds.length
+                      : next;
                   _selectedIds.insert(targetIndex, item);
                 });
               },
@@ -219,8 +201,7 @@ class _CreateRoutineScreenState extends State<CreateRoutineScreen> {
                         ),
                       ),
                       GestureDetector(
-                        onTap: () =>
-                            setState(() => _selectedIds.removeAt(i)),
+                        onTap: () => setState(() => _selectedIds.removeAt(i)),
                         child: const Icon(
                           Icons.remove_circle_outline_rounded,
                           color: AppColors.error,
@@ -244,11 +225,7 @@ class _CreateRoutineScreenState extends State<CreateRoutineScreen> {
 
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surface,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-      ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) {
           final filtered = all.where((ex) {
@@ -338,8 +315,10 @@ class _CreateRoutineScreenState extends State<CreateRoutineScreen> {
                               size: 18,
                             ),
                             border: InputBorder.none,
-                            contentPadding:
-                                EdgeInsets.symmetric(vertical: 10),
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            filled: false,
+                            contentPadding: EdgeInsets.symmetric(vertical: 10),
                           ),
                         ),
                       ),
@@ -421,10 +400,7 @@ class _CreateRoutineScreenState extends State<CreateRoutineScreen> {
         );
         await provider.updateRoutine(updated);
       } else {
-        await provider.createRoutine(
-          _nameController.text.trim(),
-          _selectedIds,
-        );
+        await provider.createRoutine(_nameController.text.trim(), _selectedIds);
       }
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
@@ -449,17 +425,13 @@ class RoutineDetailScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        title: Text(
-          routine.name,
-          style: const TextStyle(color: AppColors.textPrimary),
-        ),
-        iconTheme: const IconThemeData(color: AppColors.textSoft),
+      appBar: RFAppBar(
+        title: routine.name,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.edit_outlined, color: AppColors.textSoft),
-            onPressed: () => Navigator.pushReplacement(
+          RFIconButton(
+            icon: Icons.edit_outlined,
+            tooltip: 'Edit routine',
+            onTap: () => Navigator.pushReplacement(
               context,
               MaterialPageRoute(
                 builder: (_) => CreateRoutineScreen(routine: routine),
@@ -499,7 +471,7 @@ class RoutineDetailScreen extends StatelessWidget {
                     child: Text(
                       '${i + 1}',
                       style: const TextStyle(
-                        color: AppColors.primary,
+                        color: AppColors.primarySoft,
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                       ),
@@ -537,13 +509,8 @@ class RoutineDetailScreen extends StatelessWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => startRoutineWorkoutFlow(context, routine),
-        backgroundColor: AppColors.primary,
-        elevation: 0,
-        icon: const Icon(Icons.play_arrow_rounded, color: Colors.white),
-        label: const Text(
-          'Start Workout',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-        ),
+        icon: const Icon(Icons.play_arrow_rounded),
+        label: const Text('Start workout'),
       ),
     );
   }

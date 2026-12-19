@@ -1,6 +1,7 @@
 // workout_flow_screen.dart — Active workout session screen
 
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -275,12 +276,11 @@ class _WorkoutFlowScreenState extends State<WorkoutFlowScreen>
 
   Widget _buildExerciseSelector() {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Select Exercises'),
-        leading: IconButton(
-          icon: const Icon(Icons.close_rounded),
-          onPressed: _showCancelDialog,
-        ),
+      appBar: RFAppBar(
+        title: 'Select exercises',
+        leadingIcon: Icons.close_rounded,
+        leadingTooltip: 'Cancel workout',
+        onBack: _showCancelDialog,
       ),
       body: ExerciseSelectorScreen(
         selectionMode: true,
@@ -298,7 +298,7 @@ class _WorkoutFlowScreenState extends State<WorkoutFlowScreen>
             borderRadius: BorderRadius.circular(AppRadius.lg),
             side: const BorderSide(color: AppColors.glassBorderStrong),
           ),
-          icon: const Icon(Icons.add_rounded, color: AppColors.primary),
+          icon: const Icon(Icons.add_rounded, color: AppColors.primarySoft),
           label: const Text(
             'New exercise',
             style: TextStyle(
@@ -773,11 +773,7 @@ class _WorkoutFlowScreenState extends State<WorkoutFlowScreen>
         if (settings.restAlertVibration && !_restWasBackgrounded) {
           unawaited(HapticFeedback.vibrate());
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Rest complete — time for your next set'),
-          ),
-        );
+        context.showRFSnackBar('Rest complete — time for your next set');
       }
     } else if (!completed) {
       HapticFeedback.lightImpact();

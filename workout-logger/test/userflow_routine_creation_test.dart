@@ -82,7 +82,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      expect(find.text('New Routine'), findsOneWidget);
+      expect(find.text('New routine'), findsOneWidget);
       expect(find.text('Save'), findsOneWidget);
 
       // Enter routine name into TextField

@@ -27,6 +27,7 @@ import 'widgets/rf_widgets.dart';
 import 'widgets/rf_shell.dart';
 import 'profile_screen.dart';
 import 'mcp/mcp_activity_chat.dart';
+import 'widgets/rf_dialogs.dart';
 
 /// Bubbles stop short of the far edge; full-bleed ones read as banners.
 const double _kBubbleMaxWidthFactor = 0.82;
@@ -203,19 +204,16 @@ class _AiCoachViewState extends State<_AiCoachView> {
       await activity?.load();
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not load saved MCP activity.')),
+        context.showRFSnackBar(
+          'Could not load saved MCP activity.',
+          type: RFSnackBarType.error,
         );
       }
     }
     if (!context.mounted) return;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surface,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-      ),
       builder: (_) => _ConversationsSheet(vm: vm, activity: activity),
     );
   }
@@ -260,7 +258,6 @@ class _AiCoachViewState extends State<_AiCoachView> {
               icon: Icons.auto_awesome_rounded,
               size: 72,
               radius: AppRadius.xl,
-              glow: 0.45,
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
@@ -323,8 +320,7 @@ class _AiCoachViewState extends State<_AiCoachView> {
             const RFEmptyState(
               icon: Icons.key_rounded,
               title: 'API Key Required',
-              subtitle:
-                  'Choose a provider and add its API key in\nProfile → AI Features to start chatting',
+              subtitle: 'Choose a provider and add its API key in\nProfile → AI Features to start chatting',
             ),
             const SizedBox(height: AppSpacing.lg),
             GlowButton(
@@ -526,15 +522,6 @@ class _SendButton extends StatelessWidget {
               color: active ? null : AppColors.glass2,
               borderRadius: BorderRadius.circular(AppRadius.xl),
               border: active ? null : Border.all(color: AppColors.glassBorder),
-              boxShadow: active
-                  ? [
-                      BoxShadow(
-                        color: AppColors.primaryGlow(0.4),
-                        blurRadius: 12,
-                        spreadRadius: -4,
-                      ),
-                    ]
-                  : null,
             ),
             child: Center(
               child: loading
@@ -603,7 +590,7 @@ class _ConversationsSheet extends StatelessWidget {
                           children: [
                             const Icon(
                               Icons.add_rounded,
-                              color: AppColors.primary,
+                              color: AppColors.primarySoft,
                               size: 18,
                             ),
                             const SizedBox(width: 4),
@@ -611,7 +598,7 @@ class _ConversationsSheet extends StatelessWidget {
                               'New chat',
                               style: TextStyle(
                                 fontFamily: 'Geist',
-                                color: AppColors.primary,
+                                color: AppColors.primarySoft,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -915,15 +902,6 @@ class _Turn extends StatelessWidget {
                 bottomRight: Radius.circular(isUser ? 4 : AppRadius.lg),
               ),
               border: isUser ? null : Border.all(color: AppColors.glassBorder),
-              boxShadow: isUser
-                  ? [
-                      BoxShadow(
-                        color: AppColors.primaryGlow(0.25),
-                        blurRadius: 12,
-                        spreadRadius: -4,
-                      ),
-                    ]
-                  : null,
             ),
             child: child,
           );

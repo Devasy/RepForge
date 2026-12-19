@@ -11,7 +11,7 @@ import '../../theme/app_theme.dart';
 import 'rf_widgets.dart';
 import 'workout_hr_section.dart';
 
-const Color _hcColor = Color(0xFF4ECDC4);
+const Color _hcColor = AppColors.health;
 
 class SessionDetailsSheet extends StatelessWidget {
   const SessionDetailsSheet({
@@ -178,7 +178,8 @@ class SessionDetailsSheet extends StatelessWidget {
         // HR + rest-recovery breakdown (self-hides when no HR data).
         WorkoutHrSection(session: session, provider: provider),
 
-        if (session.displayNotes != null && session.displayNotes!.isNotEmpty) ...[
+        if (session.displayNotes != null &&
+            session.displayNotes!.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.md),
           const RFSectionHeader('Notes'),
           const SizedBox(height: AppSpacing.sm),
@@ -440,7 +441,7 @@ class _SetRow extends StatelessWidget {
               child: Text(
                 '${index + 1}',
                 style: const TextStyle(
-                  color: AppColors.primary,
+                  color: AppColors.primarySoft,
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                 ),
@@ -469,12 +470,11 @@ class _SetRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
               ),
               child: const Text(
-                'DROP',
+                'Drop',
                 style: TextStyle(
                   color: AppColors.warning,
                   fontSize: 9,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: 0.5,
                 ),
               ),
             ),

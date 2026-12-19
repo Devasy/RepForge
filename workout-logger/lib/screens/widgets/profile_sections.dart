@@ -1,7 +1,6 @@
 // profile_sections.dart — Section widgets for ProfileScreen
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'debug_log_sheet.dart';
@@ -14,6 +13,9 @@ import 'gender_picker.dart';
 import 'release_widgets.dart';
 import '../onboarding_screen.dart';
 import '../../services/ai/gemini_model_catalog.dart';
+import 'rf_group.dart';
+import 'rf_shell.dart';
+import 'rf_inputs.dart';
 
 const String _createdBy = 'Devasy Patel';
 
@@ -44,18 +46,7 @@ class _ProfileSection extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(9),
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: Border.all(
-                    color: iconColor.withValues(alpha: 0.25),
-                    width: 1,
-                  ),
-                ),
-                child: Icon(icon, color: iconColor, size: 18),
-              ),
+              RFIconBadge(icon: icon, color: iconColor),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -111,7 +102,7 @@ class PreferencesSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return _ProfileSection(
       icon: Icons.tune_rounded,
-      iconColor: AppColors.primary,
+      iconColor: AppColors.primarySoft,
       title: 'Preferences',
       subtitle: 'Customize weight display and input steps',
       child: Column(
@@ -124,10 +115,9 @@ class PreferencesSection extends StatelessWidget {
                 await settings.setUserGender(value);
               } catch (_) {
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Could not save gender. Try again.'),
-                    ),
+                  context.showRFSnackBar(
+                    'Could not save gender. Try again.',
+                    type: RFSnackBarType.error,
                   );
                 }
               }
@@ -139,60 +129,52 @@ class PreferencesSection extends StatelessWidget {
             style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
           const SizedBox(height: AppSpacing.md),
-          const _SectionLabel('REST ALERT'),
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Alert when rest ends'),
-            subtitle: const Text(
-              'Show a notification when your next set is due',
-            ),
+          const RFLabel('Rest alert'),
+          RFSwitchRow(
+            title: 'Alert when rest ends',
+            subtitle: 'Show a notification when your next set is due',
             value: settings.restAlertEnabled,
             onChanged: (enabled) async {
               try {
                 await settings.setRestAlertEnabled(enabled);
               } catch (_) {
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Could not save rest alert setting.'),
-                    ),
+                  context.showRFSnackBar(
+                    'Could not save rest alert setting.',
+                    type: RFSnackBarType.error,
                   );
                 }
               }
             },
           ),
           if (settings.restAlertEnabled) ...[
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Sound'),
+            RFSwitchRow(
+              title: 'Sound',
               value: settings.restAlertSound,
               onChanged: (enabled) async {
                 try {
                   await settings.setRestAlertSound(enabled);
                 } catch (_) {
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Could not save rest alert setting.'),
-                      ),
+                    context.showRFSnackBar(
+                      'Could not save rest alert setting.',
+                      type: RFSnackBarType.error,
                     );
                   }
                 }
               },
             ),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Vibration'),
+            RFSwitchRow(
+              title: 'Vibration',
               value: settings.restAlertVibration,
               onChanged: (enabled) async {
                 try {
                   await settings.setRestAlertVibration(enabled);
                 } catch (_) {
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Could not save rest alert setting.'),
-                      ),
+                    context.showRFSnackBar(
+                      'Could not save rest alert setting.',
+                      type: RFSnackBarType.error,
                     );
                   }
                 }
@@ -204,35 +186,18 @@ class PreferencesSection extends StatelessWidget {
             style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
           const SizedBox(height: AppSpacing.md),
-          const _SectionLabel('WEIGHT UNIT'),
+          const RFLabel('Weight unit'),
           const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: _UnitToggleButton(
-                  label: 'kg',
-                  selected: settings.weightUnit == WeightUnit.kg,
-                  onTap: () {
-                    onHaptic();
-                    settings.setWeightUnit(WeightUnit.kg);
-                  },
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: _UnitToggleButton(
-                  label: 'lbs',
-                  selected: settings.weightUnit == WeightUnit.lbs,
-                  onTap: () {
-                    onHaptic();
-                    settings.setWeightUnit(WeightUnit.lbs);
-                  },
-                ),
-              ),
-            ],
+          RFToggle(
+            options: const ['kg', 'lbs'],
+            selectedIndex: settings.weightUnit == WeightUnit.kg ? 0 : 1,
+            onChanged: (i) {
+              onHaptic();
+              settings.setWeightUnit(i == 0 ? WeightUnit.kg : WeightUnit.lbs);
+            },
           ),
           const SizedBox(height: AppSpacing.md),
-          const _SectionLabel('WEIGHT INCREMENT'),
+          const RFLabel('Weight increment'),
           const SizedBox(height: AppSpacing.sm),
           Wrap(
             spacing: 8,
@@ -242,84 +207,27 @@ class PreferencesSection extends StatelessWidget {
               final label = inc == inc.truncateToDouble()
                   ? '${inc.toStringAsFixed(0)} ${settings.unitLabel}'
                   : '${inc.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '')} ${settings.unitLabel}';
-              return GestureDetector(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  settings.setWeightIncrement(inc);
-                },
-                child: AnimatedContainer(
-                  duration: AppDurations.fast,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? AppColors.primary.withValues(alpha: 0.15)
-                        : AppColors.glass,
-                    borderRadius: BorderRadius.circular(AppRadius.full),
-                    border: Border.all(
-                      color: selected
-                          ? AppColors.primary.withValues(alpha: 0.5)
-                          : AppColors.glassBorder,
-                      width: selected ? 1.5 : 1,
-                    ),
-                  ),
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontFamily: 'GeistMono',
-                      color: selected ? AppColors.primary : AppColors.textSoft,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
+              return RFOptionChip(
+                label: label,
+                selected: selected,
+                inMutuallyExclusiveGroup: true,
+                onTap: () => settings.setWeightIncrement(inc),
               );
             }).toList(),
           ),
           const SizedBox(height: AppSpacing.md),
           const Divider(color: AppColors.glassBorder, height: 1),
           const SizedBox(height: AppSpacing.md),
-          const _SectionLabel('ADVANCED METRICS'),
+          const RFLabel('Advanced metrics'),
           const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Show estimated 1RM',
-                      style: TextStyle(
-                        fontFamily: 'Geist',
-                        color: AppColors.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Display 1-rep max badge on completed sets',
-                      style: TextStyle(
-                        fontFamily: 'Geist',
-                        color: AppColors.textMuted,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Switch(
-                value: settings.showAdvancedMetrics,
-                onChanged: (v) {
-                  onHaptic();
-                  settings.setShowAdvancedMetrics(v);
-                },
-                activeThumbColor: AppColors.primary,
-                activeTrackColor: AppColors.primary.withValues(alpha: 0.35),
-              ),
-            ],
+          RFSwitchRow(
+            title: 'Show estimated 1RM',
+            subtitle: 'Display 1-rep max badge on completed sets',
+            value: settings.showAdvancedMetrics,
+            onChanged: (v) {
+              onHaptic();
+              settings.setShowAdvancedMetrics(v);
+            },
           ),
         ],
       ),
@@ -348,7 +256,7 @@ class HealthConnectSection extends StatelessWidget {
   final bool isHealthSyncLoading;
   final VoidCallback? onHealthSyncNow;
 
-  static const _hcColor = Color(0xFF00BFA5);
+  static const _hcColor = AppColors.health;
 
   @override
   Widget build(BuildContext context) {
@@ -360,40 +268,11 @@ class HealthConnectSection extends StatelessWidget {
       subtitle: 'Sync workouts to Android Health Connect',
       child: Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Sync workouts after finishing',
-                      style: TextStyle(
-                        fontFamily: 'Geist',
-                        color: AppColors.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Writes session + per-set reps to Health Connect',
-                      style: TextStyle(
-                        fontFamily: 'Geist',
-                        color: AppColors.textMuted,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Switch(
-                value: enabled,
-                onChanged: isLoading ? null : (v) => onToggle(v),
-                activeThumbColor: _hcColor,
-                activeTrackColor: _hcColor.withValues(alpha: 0.35),
-              ),
-            ],
+          RFSwitchRow(
+            title: 'Sync workouts after finishing',
+            subtitle: 'Writes session + per-set reps to Health Connect',
+            value: enabled,
+            onChanged: isLoading ? null : onToggle,
           ),
           if (enabled) ...[
             const SizedBox(height: AppSpacing.sm),
@@ -408,7 +287,7 @@ class HealthConnectSection extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'Connected — syncing after each workout',
+                  'Connected, syncing after each workout',
                   style: TextStyle(
                     fontFamily: 'Geist',
                     color: _hcColor,
@@ -421,42 +300,11 @@ class HealthConnectSection extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           const Divider(color: AppColors.glassBorder, height: 1),
           const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Readiness insights',
-                      style: TextStyle(
-                        fontFamily: 'Geist',
-                        color: AppColors.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Reads sleep & heart data for recovery',
-                      style: TextStyle(
-                        fontFamily: 'Geist',
-                        color: AppColors.textMuted,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Switch(
-                value: settings.readinessEnabled,
-                onChanged: isReadinessLoading
-                    ? null
-                    : (v) => onReadinessToggle(v),
-                activeThumbColor: _hcColor,
-                activeTrackColor: _hcColor.withValues(alpha: 0.35),
-              ),
-            ],
+          RFSwitchRow(
+            title: 'Readiness insights',
+            subtitle: 'Reads sleep & heart data for recovery',
+            value: settings.readinessEnabled,
+            onChanged: isReadinessLoading ? null : onReadinessToggle,
           ),
           if (settings.readinessEnabled) ...[
             const SizedBox(height: AppSpacing.sm),
@@ -498,14 +346,14 @@ class DataManagementSection extends StatelessWidget {
     return _ProfileSection(
       icon: Icons.storage_rounded,
       iconColor: AppColors.secondary,
-      title: 'Data Management',
+      title: 'Data management',
       subtitle: 'Export or import your workout data',
       child: Column(
         children: [
           _ActionTile(
             icon: Icons.upload_file_rounded,
             iconColor: AppColors.secondary,
-            title: 'Export Backup',
+            title: 'Export backup',
             subtitle: 'Save a local .json backup file',
             loading: isExporting,
             onTap: onExport,
@@ -514,7 +362,7 @@ class DataManagementSection extends StatelessWidget {
           _ActionTile(
             icon: Icons.download_rounded,
             iconColor: AppColors.secondary,
-            title: 'Import Backup',
+            title: 'Import backup',
             subtitle: 'Merge data from a .json backup',
             loading: isImporting,
             onTap: onImport,
@@ -549,10 +397,6 @@ class _AboutSectionState extends State<AboutSection> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-      ),
       builder: (_) => DebugLogSheet(appVersion: widget.appVersion),
     );
   }
@@ -613,80 +457,6 @@ class _AboutSectionState extends State<AboutSection> {
 
 // ── Private helpers ───────────────────────────────────────────────────────────
 
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontFamily: 'GeistMono',
-        color: AppColors.textFaint,
-        fontSize: 9,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 1.4,
-      ),
-    );
-  }
-}
-
-class _UnitToggleButton extends StatelessWidget {
-  const _UnitToggleButton({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppDurations.fast,
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.primary.withValues(alpha: 0.15)
-              : AppColors.glass,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(
-            color: selected
-                ? AppColors.primary.withValues(alpha: 0.5)
-                : AppColors.glassBorder,
-            width: selected ? 1.5 : 1,
-          ),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: AppColors.primaryGlow(0.20),
-                    blurRadius: 12,
-                    spreadRadius: -4,
-                  ),
-                ]
-              : null,
-        ),
-        child: Center(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontFamily: 'Geist',
-              color: selected ? AppColors.primary : AppColors.textSoft,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              fontSize: 14,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _ActionTile extends StatelessWidget {
   const _ActionTile({
     required this.icon,
@@ -715,18 +485,7 @@ class _ActionTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(
-                  color: iconColor.withValues(alpha: 0.22),
-                  width: 1,
-                ),
-              ),
-              child: Icon(icon, color: iconColor, size: 18),
-            ),
+            RFIconBadge(icon: icon, color: iconColor, size: 36),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -1049,7 +808,7 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
     final settings = context.watch<SettingsProvider>();
     return _ProfileSection(
       icon: Icons.auto_awesome_rounded,
-      iconColor: AppColors.primary,
+      iconColor: AppColors.primarySoft,
       title: 'AI Features',
       subtitle: 'Gemini-powered coach, program builder & insights',
       trailing: gemini.isConfigured
@@ -1084,10 +843,10 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
           const SizedBox(height: AppSpacing.md),
           Text('Active: ${gemini.backend.label} / ${gemini.currentModel}'),
           const SizedBox(height: AppSpacing.sm),
-          _SectionLabel(
+          RFLabel(
             settings.geminiBackend == GeminiBackend.vertexExpress
-                ? 'VERTEX API KEY'
-                : 'GEMINI API KEY',
+                ? 'Vertex API key'
+                : 'Gemini API key',
           ),
           const SizedBox(height: AppSpacing.sm),
           Container(
@@ -1118,6 +877,9 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
                         fontSize: 12,
                       ),
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.md,
                         vertical: AppSpacing.sm + 4,
@@ -1152,13 +914,12 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
               fontFamily: 'Geist',
               color: AppColors.textFaint,
               fontSize: 11,
-              fontStyle: FontStyle.italic,
             ),
           ),
           const SizedBox(height: AppSpacing.md),
           Row(
             children: [
-              const Expanded(child: _SectionLabel('GEMINI MODEL')),
+              const Expanded(child: RFLabel('Gemini model')),
               TextButton(
                 onPressed:
                     _discoveringModels ||
@@ -1191,6 +952,9 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
                 ),
                 decoration: const InputDecoration(
                   border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
                   contentPadding: EdgeInsets.symmetric(
                     horizontal: AppSpacing.md,
                     vertical: AppSpacing.sm,
@@ -1220,23 +984,21 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
           ),
           _AiPreferenceSwitch(
             title: 'Web search in Coach',
-            subtitle:
-                'Lets Coach look things up with Google. Free AI Studio keys do not include this, so turn it off if you use one.',
+            subtitle: 'Lets Coach look things up with Google. Free AI Studio keys do not include this, so turn it off if you use one.',
             enabled: settings.webSearchEnabled,
             saving: _saving,
             onChanged: _toggleWebSearch,
           ),
           _AiPreferenceSwitch(
             title: 'Allow automatic model fallback',
-            subtitle:
-                'If off, retries use the same model and failures are reported instead of switching models.',
+            subtitle: 'If off, retries use the same model and failures are reported instead of switching models.',
             enabled: settings.allowModelFallbacks,
             saving: _saving,
             onChanged: _toggleFallback,
           ),
           if (supportedThinkingLevels(settings.geminiModel).isNotEmpty) ...[
             const SizedBox(height: AppSpacing.md),
-            const _SectionLabel('THINKING LEVEL'),
+            const RFLabel('Thinking level'),
             const SizedBox(height: AppSpacing.sm),
             Text(
               'How much the model reasons before replying. Lower is faster and cheaper; higher is more capable on hard problems.',
@@ -1244,7 +1006,6 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
                 fontFamily: 'Geist',
                 color: AppColors.textFaint,
                 fontSize: 11,
-                fontStyle: FontStyle.italic,
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
@@ -1268,34 +1029,20 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
                 return Row(
                   children: [
                     Expanded(
-                      child: SliderTheme(
-                        data: SliderTheme.of(context).copyWith(
-                          activeTrackColor: AppColors.primary,
-                          inactiveTrackColor: AppColors.glassBorderStrong,
-                          thumbColor: AppColors.primary,
-                          overlayColor: AppColors.primary.withValues(
-                            alpha: 0.15,
-                          ),
-                          valueIndicatorColor: AppColors.primary,
-                          trackHeight: 3,
-                        ),
-                        child: Slider(
-                          value: liveIndex,
-                          min: 0,
-                          max: (levels.length - 1).toDouble(),
-                          divisions: levels.length > 1
-                              ? levels.length - 1
-                              : null,
-                          label: liveLevelLabel,
-                          onChanged: (v) {
-                            setState(() => _draggingThinkingLevelIndex = v);
-                            context.read<GeminiAiService>().updateThinkingLevel(
-                              levels[v.round().clamp(0, levels.length - 1)],
-                            );
-                          },
-                          onChangeEnd: (v) => _commitThinkingLevel(
+                      child: Slider(
+                        value: liveIndex,
+                        min: 0,
+                        max: (levels.length - 1).toDouble(),
+                        divisions: levels.length > 1 ? levels.length - 1 : null,
+                        label: liveLevelLabel,
+                        onChanged: (v) {
+                          setState(() => _draggingThinkingLevelIndex = v);
+                          context.read<GeminiAiService>().updateThinkingLevel(
                             levels[v.round().clamp(0, levels.length - 1)],
-                          ),
+                          );
+                        },
+                        onChangeEnd: (v) => _commitThinkingLevel(
+                          levels[v.round().clamp(0, levels.length - 1)],
                         ),
                       ),
                     ),
@@ -1315,7 +1062,7 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
                         liveLevelLabel,
                         style: TextStyle(
                           fontFamily: 'GeistMono',
-                          color: AppColors.primary,
+                          color: AppColors.primarySoft,
                           fontWeight: FontWeight.w700,
                           fontSize: 12,
                         ),
@@ -1327,7 +1074,7 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
             ),
           ],
           const SizedBox(height: AppSpacing.md),
-          const _SectionLabel('MAX TOOL-CALL STEPS'),
+          const RFLabel('Max tool-call steps'),
           const SizedBox(height: AppSpacing.sm),
           Text(
             'How many tool rounds the coach can take per message before it must reply. Raise this if it stops mid-task; lower it to limit token usage.',
@@ -1335,7 +1082,6 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
               fontFamily: 'Geist',
               color: AppColors.textFaint,
               fontSize: 11,
-              fontStyle: FontStyle.italic,
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -1347,29 +1093,19 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
               return Row(
                 children: [
                   Expanded(
-                    child: SliderTheme(
-                      data: SliderTheme.of(context).copyWith(
-                        activeTrackColor: AppColors.primary,
-                        inactiveTrackColor: AppColors.glassBorderStrong,
-                        thumbColor: AppColors.primary,
-                        overlayColor: AppColors.primary.withValues(alpha: 0.15),
-                        valueIndicatorColor: AppColors.primary,
-                        trackHeight: 3,
-                      ),
-                      child: Slider(
-                        value: liveValue,
-                        min: kMinMaxToolRounds.toDouble(),
-                        max: kMaxMaxToolRounds.toDouble(),
-                        divisions: kMaxMaxToolRounds - kMinMaxToolRounds,
-                        label: '${liveValue.round()}',
-                        onChanged: (v) {
-                          setState(() => _draggingMaxToolRounds = v);
-                          context.read<GeminiAiService>().updateMaxToolRounds(
-                            v.round(),
-                          );
-                        },
-                        onChangeEnd: (v) => _commitMaxToolRounds(v.round()),
-                      ),
+                    child: Slider(
+                      value: liveValue,
+                      min: kMinMaxToolRounds.toDouble(),
+                      max: kMaxMaxToolRounds.toDouble(),
+                      divisions: kMaxMaxToolRounds - kMinMaxToolRounds,
+                      label: '${liveValue.round()}',
+                      onChanged: (v) {
+                        setState(() => _draggingMaxToolRounds = v);
+                        context.read<GeminiAiService>().updateMaxToolRounds(
+                          v.round(),
+                        );
+                      },
+                      onChangeEnd: (v) => _commitMaxToolRounds(v.round()),
                     ),
                   ),
                   Container(
@@ -1388,7 +1124,7 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
                       '${liveValue.round()}',
                       style: TextStyle(
                         fontFamily: 'GeistMono',
-                        color: AppColors.primary,
+                        color: AppColors.primarySoft,
                         fontWeight: FontWeight.w700,
                         fontSize: 12,
                       ),
@@ -1401,48 +1137,15 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
           const SizedBox(height: AppSpacing.md),
           SizedBox(
             width: double.infinity,
-            child: AnimatedContainer(
-              duration: AppDurations.fast,
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(
-                  color: AppColors.primary.withValues(alpha: 0.35),
-                ),
-              ),
-              child: TextButton(
-                onPressed: _saving ? null : _save,
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                  ),
-                ),
-                child: _saving
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 1.5,
-                          valueColor: AlwaysStoppedAnimation(AppColors.primary),
-                        ),
-                      )
-                    : Text(
-                        'Save API Key',
-                        style: TextStyle(
-                          fontFamily: 'Geist',
-                          color: AppColors.primary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-              ),
+            child: FilledButton(
+              onPressed: _saving ? null : _save,
+              child: _saving ? const RFSpinner() : const Text('Save API Key'),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
           Row(
             children: [
-              const _SectionLabel('TOKEN USAGE'),
+              const RFLabel('Token usage'),
               const Spacer(),
               if (gemini.aiRequestCount > 0)
                 GestureDetector(
@@ -1498,7 +1201,6 @@ class _AiSettingsSectionState extends State<AiSettingsSection> {
               fontFamily: 'Geist',
               color: AppColors.textFaint,
               fontSize: 11,
-              fontStyle: FontStyle.italic,
             ),
           ),
         ],
@@ -1595,10 +1297,9 @@ class _AiPreferenceSwitch extends StatelessWidget {
   final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) => SwitchListTile.adaptive(
-    contentPadding: EdgeInsets.zero,
-    title: Text(title),
-    subtitle: Text(subtitle),
+  Widget build(BuildContext context) => RFSwitchRow(
+    title: title,
+    subtitle: subtitle,
     value: enabled,
     onChanged: saving ? null : onChanged,
   );

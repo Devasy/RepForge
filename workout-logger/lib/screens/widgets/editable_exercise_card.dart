@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../models/models.dart';
 import '../../theme/app_theme.dart';
+import 'rf_dialogs.dart';
 
 typedef OnSetChanged = void Function({
   required int setIndex,
@@ -135,14 +136,33 @@ class EditableExerciseCard extends StatelessWidget {
                   isDropset: set.isDropset,
                   drops: set.drops,
                   onWeightChanged: (w) => onSetChanged(
-                      setIndex: i, weight: w, reps: set.reps, isDropset: set.isDropset, drops: set.drops),
+                    setIndex: i,
+                    weight: w,
+                    reps: set.reps,
+                    isDropset: set.isDropset,
+                    drops: set.drops,
+                  ),
                   onRepsChanged: (r) => onSetChanged(
-                      setIndex: i, weight: set.weight, reps: r, isDropset: set.isDropset, drops: set.drops),
+                    setIndex: i,
+                    weight: set.weight,
+                    reps: r,
+                    isDropset: set.isDropset,
+                    drops: set.drops,
+                  ),
                   onIsDropsetChanged: (d) => onSetChanged(
-                      setIndex: i, weight: set.weight, reps: set.reps, isDropset: d,
-                      drops: d ? (set.drops ?? []) : set.drops),
+                    setIndex: i,
+                    weight: set.weight,
+                    reps: set.reps,
+                    isDropset: d,
+                    drops: d ? (set.drops ?? []) : set.drops,
+                  ),
                   onDropsChanged: (drops) => onSetChanged(
-                      setIndex: i, weight: set.weight, reps: set.reps, isDropset: set.isDropset, drops: drops),
+                    setIndex: i,
+                    weight: set.weight,
+                    reps: set.reps,
+                    isDropset: set.isDropset,
+                    drops: drops,
+                  ),
                   onDelete: () => onDeleteSet(i),
                 );
               }).toList(),
@@ -172,12 +192,16 @@ class EditableExerciseCard extends StatelessWidget {
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.add_rounded, size: 14, color: AppColors.primary),
+                    Icon(
+                      Icons.add_rounded,
+                      size: 14,
+                      color: AppColors.primarySoft,
+                    ),
                     SizedBox(width: 4),
                     Text(
                       'Add Set',
                       style: TextStyle(
-                        color: AppColors.primary,
+                        color: AppColors.primarySoft,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -192,41 +216,15 @@ class EditableExerciseCard extends StatelessWidget {
     );
   }
 
-  void _confirmDelete(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.cardHigh,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-        title: const Text(
-          'Remove Exercise?',
-          style: TextStyle(color: AppColors.textPrimary),
-        ),
-        content: Text(
-          'Remove "$exerciseName" from this workout?',
-          style: const TextStyle(color: AppColors.textSoft),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(color: AppColors.textSoft),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              onDeleteExercise();
-            },
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
+  Future<void> _confirmDelete(BuildContext context) async {
+    final confirmed = await showRFConfirmDialog(
+      context,
+      title: 'Remove exercise?',
+      content: 'Remove "$exerciseName" from this workout?',
+      confirmText: 'Remove',
+      isDanger: true,
     );
+    if (confirmed == true) onDeleteExercise();
   }
 }
 
@@ -318,7 +316,7 @@ class _EditableSetRowState extends State<EditableSetRow> {
                   child: Text(
                     '${widget.setNumber}',
                     style: const TextStyle(
-                      color: AppColors.primary,
+                      color: AppColors.primarySoft,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
@@ -348,23 +346,21 @@ class _EditableSetRowState extends State<EditableSetRow> {
                 focusNode: _repsFocus,
                 suffix: 'reps',
                 width: 72,
-                onChanged: (v) =>
-                    widget.onRepsChanged(int.tryParse(v) ?? 0),
+                onChanged: (v) => widget.onRepsChanged(int.tryParse(v) ?? 0),
               ),
 
               const Spacer(),
 
               // Dropset toggle
               GestureDetector(
-                onTap: () =>
-                    widget.onIsDropsetChanged(!widget.isDropset),
+                onTap: () => widget.onIsDropsetChanged(!widget.isDropset),
                 child: Icon(
                   widget.isDropset
                       ? Icons.layers_rounded
                       : Icons.layers_outlined,
                   size: 18,
                   color: widget.isDropset
-                      ? AppColors.primary
+                      ? AppColors.primarySoft
                       : AppColors.textMuted,
                 ),
               ),
@@ -394,12 +390,20 @@ class _EditableSetRowState extends State<EditableSetRow> {
                 reps: drop.reps,
                 onWeightChanged: (w) {
                   final updated = List<DropsetEntry>.from(widget.drops!);
-                  updated[i] = DropsetEntry(id: drop.id, weight: w, reps: drop.reps);
+                  updated[i] = DropsetEntry(
+                    id: drop.id,
+                    weight: w,
+                    reps: drop.reps,
+                  );
                   widget.onDropsChanged(updated);
                 },
                 onRepsChanged: (r) {
                   final updated = List<DropsetEntry>.from(widget.drops!);
-                  updated[i] = DropsetEntry(id: drop.id, weight: drop.weight, reps: r);
+                  updated[i] = DropsetEntry(
+                    id: drop.id,
+                    weight: drop.weight,
+                    reps: r,
+                  );
                   widget.onDropsChanged(updated);
                 },
                 onDelete: () {
@@ -535,8 +539,7 @@ class _EditableDropRowState extends State<EditableDropRow> {
             decimal: true,
             width: 68,
             height: 30,
-            onChanged: (v) =>
-                widget.onWeightChanged(double.tryParse(v) ?? 0),
+            onChanged: (v) => widget.onWeightChanged(double.tryParse(v) ?? 0),
           ),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 6),
@@ -603,13 +606,12 @@ class _NumField extends StatelessWidget {
             ? [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*$'))]
             : [FilteringTextInputFormatter.digitsOnly],
         textAlign: TextAlign.center,
-        style: const TextStyle(
-          color: AppColors.textPrimary,
-          fontSize: 13,
-        ),
+        style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
         decoration: InputDecoration(
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 6,
+            vertical: 0,
+          ),
           suffixText: suffix,
           suffixStyle: const TextStyle(
             color: AppColors.textMuted,

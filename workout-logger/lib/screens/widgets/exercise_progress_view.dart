@@ -116,11 +116,7 @@ class _ExerciseDropdown extends StatelessWidget {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.surface,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-      ),
       builder: (_) => _ExercisePickerSheet(
         ids: sorted,
         selected: selected,
@@ -173,7 +169,9 @@ class _ExerciseDropdown extends StatelessWidget {
                 child: Icon(
                   Icons.fitness_center_rounded,
                   size: 15,
-                  color: hasSelection ? AppColors.primary : AppColors.textFaint,
+                  color: hasSelection
+                      ? AppColors.primarySoft
+                      : AppColors.textFaint,
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -197,7 +195,9 @@ class _ExerciseDropdown extends StatelessWidget {
               Icon(
                 Icons.keyboard_arrow_down_rounded,
                 size: 20,
-                color: hasSelection ? AppColors.primary : AppColors.textFaint,
+                color: hasSelection
+                    ? AppColors.primarySoft
+                    : AppColors.textFaint,
               ),
             ],
           ),
@@ -352,6 +352,9 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
                         )
                       : null,
                   border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
                   contentPadding: const EdgeInsets.symmetric(
                     vertical: 12,
                     horizontal: AppSpacing.sm,
@@ -414,7 +417,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
                                   style: TextStyle(
                                     fontFamily: 'Geist',
                                     color: isSelected
-                                        ? AppColors.primary
+                                        ? AppColors.primarySoft
                                         : AppColors.textSoft,
                                     fontSize: 14,
                                     fontWeight: isSelected
@@ -426,7 +429,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
                               if (isSelected)
                                 const Icon(
                                   Icons.check_rounded,
-                                  color: AppColors.primary,
+                                  color: AppColors.primarySoft,
                                   size: 18,
                                 ),
                             ],
@@ -461,7 +464,10 @@ class _ExerciseStats extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
     final isTimeBased = provider.tracksDuration(exerciseId);
-    final setProgression = provider.getSetProgression(exerciseId, duration: isTimeBased);
+    final setProgression = provider.getSetProgression(
+      exerciseId,
+      duration: isTimeBased,
+    );
     final progression = isTimeBased
         ? [
             for (final session in setProgression)
@@ -536,7 +542,6 @@ class _BestHoldCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GlassCard(
       padding: const EdgeInsets.all(AppSpacing.md),
-      glowColor: AppColors.cyan,
       child: Row(
         children: [
           Container(
@@ -615,7 +620,6 @@ class _OneRMCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GlassCard(
       padding: const EdgeInsets.all(AppSpacing.md),
-      glowColor: AppColors.primary,
       child: Row(
         children: [
           Container(
@@ -626,7 +630,7 @@ class _OneRMCard extends StatelessWidget {
             ),
             child: const Icon(
               Icons.emoji_events_rounded,
-              color: AppColors.primary,
+              color: AppColors.primarySoft,
               size: 26,
             ),
           ),
@@ -647,7 +651,7 @@ class _OneRMCard extends StatelessWidget {
                   settings.formatWeight(oneRM),
                   style: TextStyle(
                     fontFamily: 'GeistMono',
-                    color: AppColors.primary,
+                    color: AppColors.primarySoft,
                     fontSize: 28,
                     fontWeight: FontWeight.w800,
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -697,7 +701,6 @@ class _GrowthCard extends StatelessWidget {
 
     return GlassCard(
       padding: const EdgeInsets.all(AppSpacing.md),
-      glowColor: color,
       child: Row(
         children: [
           Icon(
@@ -812,8 +815,10 @@ class _ChartSection extends StatelessWidget {
           ),
           if (isTimeBased && chartMode == _ChartMode.volume) ...[
             const SizedBox(height: AppSpacing.sm),
-            const Text('Longest timed set per session',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+            const Text(
+              'Longest timed set per session',
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
           ],
           const SizedBox(height: AppSpacing.md),
           if (chartMode == _ChartMode.volume)

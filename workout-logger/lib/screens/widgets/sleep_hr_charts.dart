@@ -28,7 +28,8 @@ const _stageLabels = {
   'deep': 'Deep',
 };
 
-DateTime _toIst(DateTime dt) => dt.toUtc().add(const Duration(hours: 5, minutes: 30));
+DateTime _toIst(DateTime dt) =>
+    dt.toUtc().add(const Duration(hours: 5, minutes: 30));
 
 /// Full Day-view breakdown for one overnight HR snapshot.
 class SleepHrDayView extends StatelessWidget {
@@ -47,9 +48,17 @@ class SleepHrDayView extends StatelessWidget {
         // Stat pills row
         Row(
           children: [
-            _StatPill(label: 'P5', value: '${snapshot.p5Bpm} bpm', color: AppColors.success),
+            _StatPill(
+              label: 'P5',
+              value: '${snapshot.p5Bpm} bpm',
+              color: AppColors.success,
+            ),
             const SizedBox(width: 6),
-            _StatPill(label: 'P95', value: '${snapshot.p95Bpm} bpm', color: AppColors.primary),
+            _StatPill(
+              label: 'P95',
+              value: '${snapshot.p95Bpm} bpm',
+              color: AppColors.primary,
+            ),
             if (deepAvg != null) ...[
               const SizedBox(width: 6),
               _StatPill(
@@ -72,7 +81,12 @@ class SleepHrDayView extends StatelessWidget {
 
         Text(
           'Heart rate during sleep · 10-min bars',
-          style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 11, letterSpacing: 0.3),
+          style: TextStyle(
+            fontFamily: 'Geist',
+            color: AppColors.textFaint,
+            fontSize: 11,
+            letterSpacing: 0.3,
+          ),
         ),
         const SizedBox(height: 8),
         _InteractiveBarChart(segments: snapshot.segments),
@@ -84,7 +98,12 @@ class SleepHrDayView extends StatelessWidget {
 
         Text(
           'HR range by stage',
-          style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 11, letterSpacing: 0.3),
+          style: TextStyle(
+            fontFamily: 'Geist',
+            color: AppColors.textFaint,
+            fontSize: 11,
+            letterSpacing: 0.3,
+          ),
         ),
         const SizedBox(height: 10),
         _StageDistributionChart(
@@ -102,7 +121,11 @@ class SleepHrDayView extends StatelessWidget {
 // ── Stat pill ─────────────────────────────────────────────────────────────────
 
 class _StatPill extends StatelessWidget {
-  const _StatPill({required this.label, required this.value, required this.color});
+  const _StatPill({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
 
   final String label;
   final String value;
@@ -122,13 +145,22 @@ class _StatPill extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              label.toUpperCase(),
-              style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 9, letterSpacing: 0.5),
+              label,
+              style: TextStyle(
+                fontFamily: 'Geist',
+                color: AppColors.textSoft,
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 2),
             Text(
               value,
-              style: TextStyle(fontFamily: 'GeistMono', color: color, fontSize: 14, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                fontFamily: 'GeistMono',
+                color: color,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
         ),
@@ -169,9 +201,13 @@ class _InteractiveBarChartState extends State<_InteractiveBarChart> {
         builder: (_, constraints) {
           final width = constraints.maxWidth;
           return GestureDetector(
-            onTapDown: (d) => setState(() => _hoveredIndex = _indexAt(d.localPosition, width)),
+            onTapDown: (d) => setState(
+              () => _hoveredIndex = _indexAt(d.localPosition, width),
+            ),
             onTapUp: (_) => setState(() => _hoveredIndex = null),
-            onPanUpdate: (d) => setState(() => _hoveredIndex = _indexAt(d.localPosition, width)),
+            onPanUpdate: (d) => setState(
+              () => _hoveredIndex = _indexAt(d.localPosition, width),
+            ),
             onPanEnd: (_) => setState(() => _hoveredIndex = null),
             onPanCancel: () => setState(() => _hoveredIndex = null),
             child: CustomPaint(
@@ -204,7 +240,10 @@ class _BarChartPainter extends CustomPainter {
 
     final allBpms = segments.expand((s) => [s.minBpm, s.maxBpm]);
     final rawMin = allBpms.reduce(min).toDouble();
-    final rawMax = segments.map((s) => s.maxBpm).reduce((a, b) => a > b ? a : b).toDouble();
+    final rawMax = segments
+        .map((s) => s.maxBpm)
+        .reduce((a, b) => a > b ? a : b)
+        .toDouble();
     final bpmMin = (rawMin / 10).floor() * 10.0 - 5;
     final bpmMax = (rawMax / 10).ceil() * 10.0 + 5;
 
@@ -219,7 +258,11 @@ class _BarChartPainter extends CustomPainter {
     final gridPaint = Paint()
       ..color = AppColors.glassBorder
       ..strokeWidth = 0.5;
-    final yLabelStyle = TextStyle(fontFamily: 'GeistMono', color: AppColors.textFaint, fontSize: 8);
+    final yLabelStyle = TextStyle(
+      fontFamily: 'GeistMono',
+      color: AppColors.textFaint,
+      fontSize: 8,
+    );
 
     final gridBpms = <int>[];
     for (var b = (bpmMin ~/ 10) * 10; b <= bpmMax; b += 10) {
@@ -227,7 +270,11 @@ class _BarChartPainter extends CustomPainter {
     }
     for (final bpm in gridBpms) {
       final y = yFor(bpm.toDouble());
-      canvas.drawLine(Offset(_padLeft, y), Offset(size.width - 4, y), gridPaint);
+      canvas.drawLine(
+        Offset(_padLeft, y),
+        Offset(size.width - 4, y),
+        gridPaint,
+      );
       final tp = TextPainter(
         text: TextSpan(text: '$bpm', style: yLabelStyle),
         textDirection: TextDirection.ltr,
@@ -270,10 +317,18 @@ class _BarChartPainter extends CustomPainter {
     }
     canvas.drawPath(path, avgPaint);
 
-    final xLabelStyle = TextStyle(fontFamily: 'GeistMono', color: AppColors.textFaint, fontSize: 8);
+    final xLabelStyle = TextStyle(
+      fontFamily: 'GeistMono',
+      color: AppColors.textFaint,
+      fontSize: 8,
+    );
     for (var i = 0; i < n; i += 6) {
       final t = _toIst(segments[i].windowStart);
-      final h = t.hour == 0 ? 12 : t.hour > 12 ? t.hour - 12 : t.hour;
+      final h = t.hour == 0
+          ? 12
+          : t.hour > 12
+          ? t.hour - 12
+          : t.hour;
       final m = t.minute.toString().padLeft(2, '0');
       final tp = TextPainter(
         text: TextSpan(text: '$h:$m', style: xLabelStyle),
@@ -281,7 +336,10 @@ class _BarChartPainter extends CustomPainter {
       )..layout();
       tp.paint(
         canvas,
-        Offset(_padLeft + i * barW + barW / 2 - tp.width / 2, size.height - _padBottom + 5),
+        Offset(
+          _padLeft + i * barW + barW / 2 - tp.width / 2,
+          size.height - _padBottom + 5,
+        ),
       );
     }
 
@@ -306,24 +364,44 @@ class _BarChartPainter extends CustomPainter {
 
       final t = _toIst(seg.windowStart);
       final tEnd = _toIst(seg.windowStart.add(const Duration(minutes: 10)));
-      final th = t.hour == 0 ? 12 : t.hour > 12 ? t.hour - 12 : t.hour;
+      final th = t.hour == 0
+          ? 12
+          : t.hour > 12
+          ? t.hour - 12
+          : t.hour;
       final tm = t.minute.toString().padLeft(2, '0');
-      final eh = tEnd.hour == 0 ? 12 : tEnd.hour > 12 ? tEnd.hour - 12 : tEnd.hour;
+      final eh = tEnd.hour == 0
+          ? 12
+          : tEnd.hour > 12
+          ? tEnd.hour - 12
+          : tEnd.hour;
       final em = tEnd.minute.toString().padLeft(2, '0');
-      final stageName = const {
-        'deep': 'Deep',
-        'rem': 'REM',
-        'light': 'Light',
-        'awake': 'Awake',
-      }[seg.stage] ?? seg.stage;
+      final stageName =
+          const {
+            'deep': 'Deep',
+            'rem': 'REM',
+            'light': 'Light',
+            'awake': 'Awake',
+          }[seg.stage] ??
+          seg.stage;
 
-      final lines = ['$th:$tm–$eh:$em IST', '${seg.minBpm}–${seg.maxBpm} bpm', stageName];
-      final lineStyle = TextStyle(fontFamily: 'GeistMono', color: Colors.white, fontSize: 9.5);
+      final lines = [
+        '$th:$tm–$eh:$em IST',
+        '${seg.minBpm}–${seg.maxBpm} bpm',
+        stageName,
+      ];
+      final lineStyle = TextStyle(
+        fontFamily: 'GeistMono',
+        color: Colors.white,
+        fontSize: 9.5,
+      );
       final painters = lines
-          .map((l) => TextPainter(
-                text: TextSpan(text: l, style: lineStyle),
-                textDirection: TextDirection.ltr,
-              )..layout())
+          .map(
+            (l) => TextPainter(
+              text: TextSpan(text: l, style: lineStyle),
+              textDirection: TextDirection.ltr,
+            )..layout(),
+          )
           .toList();
 
       const ttPadH = 8.0, ttPadV = 6.0, ttLineH = 14.0;
@@ -336,17 +414,26 @@ class _BarChartPainter extends CustomPainter {
       if (ttY < _padTop) ttY = yBot + 6;
 
       canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(ttX, ttY, ttW, ttH), const Radius.circular(6)),
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(ttX, ttY, ttW, ttH),
+          const Radius.circular(6),
+        ),
         Paint()
           ..color = Colors.black.withValues(alpha: 0.4)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
       );
       canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(ttX, ttY, ttW, ttH), const Radius.circular(6)),
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(ttX, ttY, ttW, ttH),
+          const Radius.circular(6),
+        ),
         Paint()..color = const Color(0xFF1E1E2E),
       );
       canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(ttX, ttY, ttW, ttH), const Radius.circular(6)),
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(ttX, ttY, ttW, ttH),
+          const Radius.circular(6),
+        ),
         Paint()
           ..color = color.withValues(alpha: 0.7)
           ..style = PaintingStyle.stroke
@@ -359,11 +446,19 @@ class _BarChartPainter extends CustomPainter {
           final stagePainter = TextPainter(
             text: TextSpan(
               text: stageName,
-              style: TextStyle(fontFamily: 'GeistMono', color: color, fontSize: 9.5, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                fontFamily: 'GeistMono',
+                color: color,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             textDirection: TextDirection.ltr,
           )..layout();
-          stagePainter.paint(canvas, Offset(ttX + ttPadH, ttY + ttPadV + i * ttLineH));
+          stagePainter.paint(
+            canvas,
+            Offset(ttX + ttPadH, ttY + ttPadV + i * ttLineH),
+          );
         } else {
           p.paint(canvas, Offset(ttX + ttPadH, ttY + ttPadV + i * ttLineH));
         }
@@ -420,24 +515,47 @@ class _Legend extends StatelessWidget {
       spacing: 12,
       runSpacing: 4,
       children: [
-        ...items.map((e) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(color: e.$2, borderRadius: BorderRadius.circular(2)),
+        ...items.map(
+          (e) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: e.$2,
+                  borderRadius: BorderRadius.circular(2),
                 ),
-                const SizedBox(width: 4),
-                Text(e.$1, style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 10)),
-              ],
-            )),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                e.$1,
+                style: TextStyle(
+                  fontFamily: 'Geist',
+                  color: AppColors.textFaint,
+                  fontSize: 10,
+                ),
+              ),
+            ],
+          ),
+        ),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(width: 14, height: 10, child: CustomPaint(painter: _DashLinePainter())),
+            SizedBox(
+              width: 14,
+              height: 10,
+              child: CustomPaint(painter: _DashLinePainter()),
+            ),
             const SizedBox(width: 4),
-            Text('Avg trend', style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 10)),
+            Text(
+              'Avg trend',
+              style: TextStyle(
+                fontFamily: 'Geist',
+                color: AppColors.textFaint,
+                fontSize: 10,
+              ),
+            ),
           ],
         ),
       ],
@@ -480,7 +598,11 @@ class _StageDistributionChart extends StatelessWidget {
     if (stats.isEmpty) {
       return Text(
         'No stage HR data available.',
-        style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 12),
+        style: TextStyle(
+          fontFamily: 'Geist',
+          color: AppColors.textFaint,
+          fontSize: 12,
+        ),
       );
     }
 
@@ -494,16 +616,18 @@ class _StageDistributionChart extends StatelessWidget {
 
     return Column(
       children: [
-        ...orderedStats.map((s) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _DistRow(
-                stats: s,
-                label: stageLabels[s.stage] ?? s.stage,
-                color: kSleepStageColors[s.stage] ?? AppColors.primary,
-                bpmMin: allMin,
-                bpmMax: allMax,
-              ),
-            )),
+        ...orderedStats.map(
+          (s) => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _DistRow(
+              stats: s,
+              label: stageLabels[s.stage] ?? s.stage,
+              color: kSleepStageColors[s.stage] ?? AppColors.primary,
+              bpmMin: allMin,
+              bpmMax: allMax,
+            ),
+          ),
+        ),
         _DistAxis(bpmMin: allMin, bpmMax: allMax),
       ],
     );
@@ -527,7 +651,8 @@ class _DistRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    double pct(double bpm) => ((bpm - bpmMin) / (bpmMax - bpmMin)).clamp(0.0, 1.0);
+    double pct(double bpm) =>
+        ((bpm - bpmMin) / (bpmMax - bpmMin)).clamp(0.0, 1.0);
 
     return Row(
       children: [
@@ -536,7 +661,12 @@ class _DistRow extends StatelessWidget {
           child: Text(
             label,
             textAlign: TextAlign.right,
-            style: TextStyle(fontFamily: 'Geist', color: color, fontSize: 10, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontFamily: 'Geist',
+              color: color,
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         const SizedBox(width: 8),
@@ -550,7 +680,10 @@ class _DistRow extends StatelessWidget {
                   children: [
                     Positioned(
                       left: pct(stats.minBpm.toDouble()) * w,
-                      width: (pct(stats.maxBpm.toDouble()) - pct(stats.minBpm.toDouble())) * w,
+                      width:
+                          (pct(stats.maxBpm.toDouble()) -
+                              pct(stats.minBpm.toDouble())) *
+                          w,
                       top: 7,
                       height: 14,
                       child: Container(
@@ -562,7 +695,10 @@ class _DistRow extends StatelessWidget {
                     ),
                     Positioned(
                       left: pct(stats.p25Bpm.toDouble()) * w,
-                      width: (pct(stats.p75Bpm.toDouble()) - pct(stats.p25Bpm.toDouble())) * w,
+                      width:
+                          (pct(stats.p75Bpm.toDouble()) -
+                              pct(stats.p25Bpm.toDouble())) *
+                          w,
                       top: 7,
                       height: 14,
                       child: Container(
@@ -590,7 +726,8 @@ class _DistRow extends StatelessWidget {
                       top: 0,
                       child: Text(
                         '${stats.avgBpm.round()} bpm',
-                        style: TextStyle(fontFamily: 'GeistMono', 
+                        style: TextStyle(
+                          fontFamily: 'GeistMono',
                           color: color,
                           fontSize: 8,
                           fontWeight: FontWeight.w700,
@@ -625,18 +762,25 @@ class _DistAxis extends StatelessWidget {
       child: LayoutBuilder(
         builder: (_, constraints) {
           final w = constraints.maxWidth;
-          double pct(double bpm) => ((bpm - bpmMin) / (bpmMax - bpmMin)).clamp(0.0, 1.0);
+          double pct(double bpm) =>
+              ((bpm - bpmMin) / (bpmMax - bpmMin)).clamp(0.0, 1.0);
           return SizedBox(
             height: 16,
             child: Stack(
               children: ticks
-                  .map((t) => Positioned(
-                        left: (pct(t.toDouble()) * w - 10).clamp(0, w - 20),
-                        child: Text(
-                          '$t',
-                          style: TextStyle(fontFamily: 'GeistMono', color: AppColors.textFaint, fontSize: 8),
+                  .map(
+                    (t) => Positioned(
+                      left: (pct(t.toDouble()) * w - 10).clamp(0, w - 20),
+                      child: Text(
+                        '$t',
+                        style: TextStyle(
+                          fontFamily: 'GeistMono',
+                          color: AppColors.textFaint,
+                          fontSize: 8,
                         ),
-                      ))
+                      ),
+                    ),
+                  )
                   .toList(),
             ),
           );
@@ -679,7 +823,10 @@ class _DistLegend extends StatelessWidget {
           swatch: Container(
             width: 8,
             height: 8,
-            decoration: const BoxDecoration(color: AppColors.textSoft, shape: BoxShape.circle),
+            decoration: const BoxDecoration(
+              color: AppColors.textSoft,
+              shape: BoxShape.circle,
+            ),
           ),
           label: 'Avg',
         ),
@@ -700,7 +847,14 @@ class _DistLi extends StatelessWidget {
       children: [
         swatch,
         const SizedBox(width: 4),
-        Text(label, style: TextStyle(fontFamily: 'Geist', color: AppColors.textFaint, fontSize: 10)),
+        Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'Geist',
+            color: AppColors.textFaint,
+            fontSize: 10,
+          ),
+        ),
       ],
     );
   }
