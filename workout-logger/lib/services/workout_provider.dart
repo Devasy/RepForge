@@ -16,6 +16,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'extended_exercise_library.dart';
+import 'workout_csv_import.dart';
+import 'workout_csv_parser.dart';
 import 'utils/muscle_intensity_validation.dart';
 
 import 'package:flutter/foundation.dart';
@@ -1232,6 +1234,47 @@ class WorkoutProvider extends ChangeNotifier {
         );
       }
     }
+    report.refreshPending = !await _refreshImportedWorkouts();
+    return report;
+  }
+
+  CsvImportPlan planCsvImport(WorkoutCsvFile file, WorkoutCsvUnit unit) =>
+      WorkoutCsvImport(
+        file: file,
+        unit: unit,
+        exercises: _allExercises,
+        existing: _sessions,
+      ).plan();
+
+  Future<WorkoutImportReport> importCsvPlan(CsvImportPlan plan) =>
+      _queueSessionWrite(() => _importCsvPlan(plan));
+
+  Future<WorkoutImportReport> _importCsvPlan(CsvImportPlan plan) async {
+    final report = WorkoutImportReport()..current = plan.alreadySaved;
+    // Exercises first, so no saved workout can point at a missing one.
+    for (final exercise in plan.newExercises) {
+      await _storage.saveCustomExercise(exercise);
+    }
+    _allExercises = [..._allExercises, ...plan.newExercises];
+    await _persistImportedExercises(plan.matches.values.map((e) => e.id));
+    final saved = <WorkoutSession>[];
+    for (final session in plan.newSessions) {
+      try {
+        await _storage.saveWorkoutSession(session);
+        saved.add(session);
+      } catch (error) {
+        debugPrint('Could not save an imported workout: $error');
+        report.issues.add('Could not save the workout from ${session.date}.');
+      }
+    }
+    report.added = saved.length;
+    _sessions = [..._sessions, ...saved]
+      ..sort((a, b) => b.date.compareTo(a.date));
+    _invalidateHistoryCache();
+    _pendingImportRefresh.addAll(
+      saved.expand((s) => s.exercises).map((log) => log.exerciseId),
+    );
+    _importHistoryRefreshPending |= saved.isNotEmpty;
     report.refreshPending = !await _refreshImportedWorkouts();
     return report;
   }

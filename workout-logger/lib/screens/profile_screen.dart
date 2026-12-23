@@ -27,6 +27,7 @@ import '../services/mcp/mcp_activity.dart';
 import '../theme/app_theme.dart';
 import 'mcp/mcp_beta_screen.dart';
 import 'widgets/profile_sections.dart';
+import 'workout_csv_import_screen.dart';
 import 'widgets/health_workout_import_card.dart';
 import 'widgets/langfuse_settings.dart';
 import 'widgets/rf_group.dart';
@@ -445,6 +446,11 @@ class _ProfileScreenState extends State<ProfileScreen>
                   isImporting: _isImporting,
                   onExport: _isExporting ? null : _exportToFile,
                   onImport: _isImporting ? null : _importFromFile,
+                  onImportFromApp: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const WorkoutCsvImportScreen(),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 RFGroupSurface(

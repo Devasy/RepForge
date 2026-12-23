@@ -162,11 +162,11 @@ class SessionDetailsSheet extends StatelessWidget {
         const SizedBox(height: AppSpacing.lg),
         const RFSectionHeader('Exercises'),
         if (session.importSource != null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              'Imported from Health Connect. Available repetitions and durations are preserved.',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+              'Imported from ${session.importOriginLabel}. Available repetitions and durations are preserved.',
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
           ),
         const SizedBox(height: AppSpacing.sm),
