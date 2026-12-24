@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Send the new title and descriptions to Google Play
+        description: Send the new text, images and video link to Google Play
         type: boolean
         default: false
 
