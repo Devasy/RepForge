@@ -148,11 +148,12 @@ class WorkoutCsvParser {
   }
 
   CsvWorkout _workoutFor(CsvRow row, DateTime start) {
-    final title = row[_isHevy ? 'title' : 'workout name'];
+    final named = row[_isHevy ? 'title' : 'workout name'];
+    final title = named.isEmpty ? 'Workout' : named;
     return _workouts.putIfAbsent('$start|$title', () {
       final notes = row[_isHevy ? 'description' : 'workout notes'];
       return CsvWorkout(
-        title: title.isEmpty ? 'Workout' : title,
+        title: title,
         start: start,
         minutes: _minutes(row, start),
         notes: notes.isEmpty ? null : notes,

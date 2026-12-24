@@ -42,9 +42,14 @@ def update(api, language, listing, *, publish):
             print('Sent to Google Play. Changes can wait for Google review.')
         else:
             print('Preview only; nothing was changed.' if changed else 'The listing already matches.')
-    finally:
-        if not committed:
+    except Exception:
+        try:
             api('DELETE', edit)
+        except Exception as error:
+            print(f'The unused draft was not discarded: {error}', file=sys.stderr)
+        raise
+    if not committed:
+        api('DELETE', edit)
     return committed
 
 

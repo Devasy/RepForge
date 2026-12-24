@@ -116,6 +116,35 @@ void main() {
     },
   );
 
+  test('a blank title and "Workout" at the same time are one workout', () async {
+    final report = await provider.importCsvPlan(
+      plan(
+        hevy([
+          row('Squat').replaceFirst('Push', ''),
+          row('Bench Press (Barbell)').replaceFirst('Push', 'Workout'),
+        ]),
+      ),
+    );
+    expect(report.added, 1);
+    final saved = (await storage.getAllWorkoutSessions()).single;
+    expect(saved.exercises, hasLength(2));
+  });
+
+  test('a restart brings targets up to date with imported workouts', () async {
+    await provider.importCsvPlan(plan(hevy([row('Bench Press (Barbell)')])));
+    await storage.saveTarget(
+      Target(
+        id: 'stale',
+        exerciseId: 'bench_press',
+        targetType: 'weight',
+        targetValue: 100,
+        currentValue: 0,
+      ),
+    );
+    final reopened = await open();
+    expect(reopened.targets.single.currentValue, 80);
+  });
+
   test('leaves out a workout saved while the preview was open', () async {
     final stale = plan(hevy([row('Zercher Carry')]));
     await storage.saveWorkoutSession(

@@ -198,7 +198,24 @@ class WorkoutProvider extends ChangeNotifier {
     await _storage.init();
     await loadAllData();
     await _trainAllGrowthModels();
+    await _refreshImportedTargets();
     await _restoreDraftIfAny();
+  }
+
+  Set<String> get _importedExerciseIds => {
+    for (final session in _sessions)
+      if (session.importSource != null)
+        for (final log in session.exercises) log.exerciseId,
+  };
+
+  /// Finishes target updates that an import saved its workouts without.
+  Future<void> _refreshImportedTargets() async {
+    try {
+      await _recalculateTargets(_importedExerciseIds);
+    } catch (error) {
+      debugPrint('Could not refresh targets for imports: $error');
+    }
+    notifyListeners();
   }
 
   Future<void> loadAllData() async {
@@ -216,12 +233,7 @@ class WorkoutProvider extends ChangeNotifier {
     if (_extendedLibrary != null) {
       _allExercises = _extendedLibrary!.mergeExercises(_allExercises);
     }
-    await _persistImportedExercises(
-      _sessions
-          .where((s) => s.importSource != null)
-          .expand((s) => s.exercises)
-          .map((log) => log.exerciseId),
-    );
+    await _persistImportedExercises(_importedExerciseIds);
     _invalidateHistoryCache();
     await programManager.loadPrograms();
     notifyListeners();

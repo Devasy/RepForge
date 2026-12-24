@@ -13,9 +13,11 @@ permissions:
   contents: read
 
 # Shared with release.yml: a new Play edit can cancel one still in use.
+# queue: max keeps this run from replacing a release that is waiting.
 concurrency:
   group: release-publication
   cancel-in-progress: false
+  queue: max
 
 jobs:
   update:

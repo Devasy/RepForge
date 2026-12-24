@@ -1,3 +1,5 @@
+import contextlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -47,6 +49,28 @@ class PlayListingTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             play.update(failing, 'en-GB', self.listing, publish=True)
         self.assertEqual(api.calls[-1][:2], ('DELETE', '/edits/e1'))
+
+    def test_a_failed_cleanup_keeps_the_first_error(self):
+        def failing(method, path, body=None):
+            if path == '/edits':
+                return {'id': 'e1'}
+            raise RuntimeError(f'{method} failed')
+
+        with contextlib.redirect_stderr(io.StringIO()) as shown:
+            with self.assertRaisesRegex(RuntimeError, 'GET failed'):
+                play.update(failing, 'en-GB', self.listing, publish=True)
+        self.assertIn('DELETE failed', shown.getvalue())
+
+    def test_a_failed_cleanup_after_a_preview_is_an_error(self):
+        api = FakeApi()
+
+        def failing(method, path, body=None):
+            if method == 'DELETE':
+                raise RuntimeError('DELETE failed')
+            return api(method, path, body)
+
+        with self.assertRaisesRegex(RuntimeError, 'DELETE failed'):
+            play.update(failing, 'en-GB', self.listing, publish=False)
 
     def test_nothing_is_committed_when_the_text_already_matches(self):
         api = FakeApi(self.listing)
