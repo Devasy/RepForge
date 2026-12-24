@@ -116,6 +116,24 @@ void main() {
     },
   );
 
+  test('leaves out a workout saved while the preview was open', () async {
+    final stale = plan(hevy([row('Zercher Carry')]));
+    await storage.saveWorkoutSession(
+      WorkoutSession(
+        id: 'hc:1',
+        date: DateTime(2025, 7, 1, 8, 0, 40),
+        exercises: const [],
+        duration: 60,
+      ),
+    );
+    await provider.loadAllData();
+    final exercises = provider.allExercises.length;
+    final report = await provider.importCsvPlan(stale);
+    expect((report.added, report.current), (0, 1));
+    expect(provider.sessions, hasLength(1));
+    expect(provider.allExercises, hasLength(exercises));
+  });
+
   test('a hold becomes a timed exercise', () async {
     final result = plan(
       hevy([row('Wall Sit', weight: '', reps: '', seconds: '45')]),

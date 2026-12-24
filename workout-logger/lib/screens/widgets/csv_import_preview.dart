@@ -206,13 +206,15 @@ class CsvImportResult extends StatelessWidget {
         icon: Icons.check_rounded,
         iconColor: AppColors.success,
         title: '${countOf(report.added, 'workout')} imported',
-        subtitle: 'Your history, charts and records now include them.',
+        subtitle: report.refreshPending
+            ? 'They are saved in your history.'
+            : 'Your history, charts and records now include them.',
       ),
       if (report.refreshPending)
         const RFListRow(
           icon: Icons.refresh_rounded,
           iconColor: AppColors.warning,
-          title: 'Some charts did not refresh',
+          title: 'Some charts or records did not refresh',
           subtitle: 'Your workouts are saved. Restart the app to update them.',
         ),
       for (final issue in report.issues)

@@ -1250,15 +1250,28 @@ class WorkoutProvider extends ChangeNotifier {
       _queueSessionWrite(() => _importCsvPlan(plan));
 
   Future<WorkoutImportReport> _importCsvPlan(CsvImportPlan plan) async {
-    final report = WorkoutImportReport()..current = plan.alreadySaved;
+    // Another import can finish while the preview is open, so check again.
+    final sessions = plan.newSessions
+        .where((s) => !WorkoutCsvImport.isSaved(s.id, s.date, _sessions))
+        .toList();
+    final report = WorkoutImportReport()
+      ..current =
+          plan.alreadySaved + plan.newSessions.length - sessions.length;
+    final usedIds = {
+      for (final session in sessions)
+        for (final log in session.exercises) log.exerciseId,
+    };
+    final newExercises = plan.newExercises
+        .where((e) => usedIds.contains(e.id) && getExercise(e.id) == null)
+        .toList();
     // Exercises first, so no saved workout can point at a missing one.
-    for (final exercise in plan.newExercises) {
+    for (final exercise in newExercises) {
       await _storage.saveCustomExercise(exercise);
     }
-    _allExercises = [..._allExercises, ...plan.newExercises];
-    await _persistImportedExercises(plan.matches.values.map((e) => e.id));
+    _allExercises = [..._allExercises, ...newExercises];
+    await _persistImportedExercises(usedIds);
     final saved = <WorkoutSession>[];
-    for (final session in plan.newSessions) {
+    for (final session in sessions) {
       try {
         await _storage.saveWorkoutSession(session);
         saved.add(session);

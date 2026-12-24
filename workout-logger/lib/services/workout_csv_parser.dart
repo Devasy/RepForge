@@ -139,6 +139,7 @@ class WorkoutCsvParser {
     final exercise = _workoutFor(row, start).exercise(name);
     _addNote(exercise, row[_isHevy ? 'exercise notes' : 'notes']);
     if (kind == _SetKind.notASet) return;
+    if ((_number(row['rpe']) ?? 0) > 0) _file.effortSets++;
     if (kind == _SetKind.warmup) {
       _file.warmupSets++;
       return;
@@ -188,7 +189,6 @@ class WorkoutCsvParser {
       reps: reps.round(),
       seconds: reps < 1 ? seconds!.round() : 0,
     );
-    if ((_number(row['rpe']) ?? 0) > 0) _file.effortSets++;
     final canDrop = set.reps > 0 && (exercise.sets.lastOrNull?.reps ?? 0) > 0;
     if (kind == _SetKind.drop && canDrop) {
       exercise.sets.last.drops.add(set);

@@ -25,6 +25,12 @@ const strong =
     'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE\n'
     '2024-03-05 07:30:00,Legs,1h,Squat (Barbell),1,100,5,0,0,,,\n';
 
+class FailingRecordsStorage extends MockStorageService {
+  @override
+  Future<void> savePersonalRecord(PersonalRecord record) =>
+      throw StateError('Records unavailable');
+}
+
 void main() {
   late MockStorageService storage;
   late WorkoutProvider provider;
@@ -79,6 +85,23 @@ void main() {
     await robot.tap('Import 1 workout');
     expect(provider.sessions, hasLength(1));
     expect(find.text('1 workout imported'), findsOneWidget);
+  });
+
+  testWidgets('keeps the result when only the records fail to update', (
+    tester,
+  ) async {
+    storage = FailingRecordsStorage();
+    provider = WorkoutProvider(
+      storage,
+      mlService: MockMLService(),
+      programManager: ProgramManager(storage),
+    );
+    await provider.init();
+    final robot = await openWith(tester, hevy);
+    await robot.tap('Import 1 workout');
+    expect(find.text('1 workout imported'), findsOneWidget);
+    expect(find.textContaining('Restart the app'), findsOneWidget);
+    expect(find.textContaining('Choose the file again'), findsNothing);
   });
 
   testWidgets('asks for the unit when a Strong file does not say', (

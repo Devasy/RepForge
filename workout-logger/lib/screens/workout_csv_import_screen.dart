@@ -82,9 +82,14 @@ class _WorkoutCsvImportScreenState extends State<WorkoutCsvImportScreen> {
     try {
       final report = await provider.importCsvPlan(plan);
       final ids = plan.newSessions.map((s) => s.id).toSet();
-      await records?.backfillFromSessions(
-        provider.sessions.where((s) => ids.contains(s.id)).toList(),
-      );
+      try {
+        await records?.backfillFromSessions(
+          provider.sessions.where((s) => ids.contains(s.id)).toList(),
+        );
+      } catch (error, stack) {
+        debugPrint('Records did not refresh after import: $error\n$stack');
+        report.refreshPending = true;
+      }
       if (!mounted) return;
       setState(() {
         _report = report;

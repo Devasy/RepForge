@@ -70,14 +70,17 @@ class WorkoutCsvImport {
   String _sessionId(CsvWorkout workout) =>
       '${file.source.name}:${workout.start.toIso8601String()}:${workout.title}';
 
-  bool _isSaved(CsvWorkout workout) {
-    final id = _sessionId(workout);
-    return existing.any(
-      (session) =>
-          session.id == id ||
-          session.date.difference(workout.start).abs() < _sameStart,
-    );
-  }
+  bool _isSaved(CsvWorkout workout) =>
+      isSaved(_sessionId(workout), workout.start, existing);
+
+  static bool isSaved(
+    String id,
+    DateTime start,
+    Iterable<WorkoutSession> sessions,
+  ) => sessions.any(
+    (session) =>
+        session.id == id || session.date.difference(start).abs() < _sameStart,
+  );
 
   void _resolveExercises(List<CsvWorkout> workouts) {
     final byName = <String, List<CsvExercise>>{};

@@ -12,7 +12,10 @@ on:
 permissions:
   contents: read
 
-concurrency: play-listing
+# Shared with release.yml: a new Play edit can cancel one still in use.
+concurrency:
+  group: release-publication
+  cancel-in-progress: false
 
 jobs:
   update:

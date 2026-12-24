@@ -139,6 +139,17 @@ void main() {
     });
   });
 
+  test('counts effort ratings on the sets it leaves out', () {
+    final file = WorkoutCsvParser.parse(
+      hevy([
+        '"A","1 Jul 2025, 08:00","1 Jul 2025, 08:30","","Squat",,"",0,"warmup",40,8,,,5',
+        '"A","1 Jul 2025, 08:00","1 Jul 2025, 08:30","","Run",,"",0,"normal",,,2.5,900,6',
+        '"A","1 Jul 2025, 08:00","1 Jul 2025, 08:30","","Squat",,"",1,"normal",100,5,,,8',
+      ]),
+    );
+    expect(file.effortSets, 3);
+  });
+
   test('skips a broken row and still reads the rest', () {
     final file = WorkoutCsvParser.parse(
       hevy([
