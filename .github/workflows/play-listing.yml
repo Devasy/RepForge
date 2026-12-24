@@ -1,0 +1,33 @@
+name: Play Store listing
+
+# Manual only. Previews by default; tick "publish" to change the live listing.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Send the new title and descriptions to Google Play
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Shared with release.yml: a new Play edit can cancel one still in use.
+# queue: max keeps this run from replacing a release that is waiting.
+concurrency:
+  group: release-publication
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - run: pip install google-auth==2.63.7 requests==2.34.2
+      - name: Update listing
+        run: python3 workout-logger/scripts/update_play_listing.py ${{ inputs.publish && '--publish' || '' }}
+        env:
+          PLAY_STORE_JSON_KEY: ${{ secrets.PLAY_STORE_JSON_KEY }}

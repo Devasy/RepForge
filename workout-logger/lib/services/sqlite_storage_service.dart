@@ -576,27 +576,22 @@ class SqliteStorageService implements IStorageService {
   @override
   Future<void> saveWorkoutSession(WorkoutSession session) async {
     await _db.transaction((txn) async {
-      final oldLogs = await txn.query(
-        'exercise_logs',
-        columns: ['id'],
-        where: 'session_id = ?',
+      // One batch, not one call per set: long imports save thousands of sets.
+      final batch = txn.batch();
+      batch.delete(
+        'sets',
+        where:
+            'exercise_log_id IN (SELECT id FROM exercise_logs WHERE session_id = ?)',
         whereArgs: [session.id],
       );
-      for (final row in oldLogs) {
-        await txn.delete(
-          'sets',
-          where: 'exercise_log_id = ?',
-          whereArgs: [row['id']],
-        );
-      }
-      await txn.delete(
+      batch.delete(
         'exercise_logs',
         where: 'session_id = ?',
         whereArgs: [session.id],
       );
-      await txn.delete('sessions', where: 'id = ?', whereArgs: [session.id]);
+      batch.delete('sessions', where: 'id = ?', whereArgs: [session.id]);
 
-      await txn.insert('sessions', {
+      batch.insert('sessions', {
         'id': session.id,
         'date': session.date.toIso8601String(),
         'routine_id': session.routineId,
@@ -630,7 +625,7 @@ class SqliteStorageService implements IStorageService {
       for (var i = 0; i < session.exercises.length; i++) {
         final log = session.exercises[i];
         final logId = '${session.id}_$i';
-        await txn.insert('exercise_logs', {
+        batch.insert('exercise_logs', {
           'id': logId,
           'session_id': session.id,
           'exercise_id': log.exerciseId,
@@ -639,7 +634,7 @@ class SqliteStorageService implements IStorageService {
         });
         for (var j = 0; j < log.sets.length; j++) {
           final set = log.sets[j];
-          await txn.insert('sets', {
+          batch.insert('sets', {
             'id': '${logId}_$j',
             'exercise_log_id': logId,
             'weight': set.weight,
@@ -659,6 +654,7 @@ class SqliteStorageService implements IStorageService {
           });
         }
       }
+      await batch.commit(noResult: true);
     });
   }
 

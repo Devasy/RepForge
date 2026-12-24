@@ -334,12 +334,14 @@ class DataManagementSection extends StatelessWidget {
     required this.isImporting,
     required this.onExport,
     required this.onImport,
+    required this.onImportFromApp,
   });
 
   final bool isExporting;
   final bool isImporting;
   final VoidCallback? onExport;
   final VoidCallback? onImport;
+  final VoidCallback onImportFromApp;
 
   @override
   Widget build(BuildContext context) {
@@ -366,6 +368,15 @@ class DataManagementSection extends StatelessWidget {
             subtitle: 'Merge data from a .json backup',
             loading: isImporting,
             onTap: onImport,
+          ),
+          const _SectionDivider(),
+          _ActionTile(
+            icon: Icons.move_to_inbox_rounded,
+            iconColor: AppColors.secondary,
+            title: 'Import from Hevy or Strong',
+            subtitle: 'Bring your workout history from a .csv export',
+            loading: false,
+            onTap: onImportFromApp,
           ),
         ],
       ),

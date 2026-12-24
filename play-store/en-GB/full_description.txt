@@ -1,0 +1,37 @@
+RepForge is a free, open-source workout tracker with an optional AI coach that works from your own training history. Log your sets offline, see whether you are getting stronger, and ask questions about your lifts.
+
+No account. No ads. No subscription.
+
+ASK A COACH THAT CAN SEE YOUR LIFTS
+• "Is my bench press still improving?" The coach looks up your logged sets and answers with a chart.
+• "Build me a 4-day hypertrophy routine." Review the exercises, sets and reps, then approve or decline the plan in the app.
+• "Does my sleep affect my training?" Compare recovery data with your workouts, if you allow Health Connect access.
+
+The coach is optional. To use it, add your own Gemini API key from Google AI Studio in Profile → AI Features. Google offers free keys with usage limits. When you use the coach, your question and the workout or health data needed to answer it are sent to Google. AI answers can be wrong, so check them against your log.
+
+LOG SETS WITHOUT LOSING YOUR FLOW
+• Record weight, reps, dropsets, timed holds and bodyweight exercises
+• See your last session and a suggested next set while you train
+• Use the rest timer between sets
+• Rate each workout Easy, Solid or Brutal, so effort estimates match how it felt
+• Build routines and multi-week training programs
+
+SEE YOUR PROGRESS
+• Personal records and estimated one-rep max
+• Volume and strength trends for each exercise
+• Muscle recovery and training balance
+• A 14-week view of your training consistency
+
+CONNECT YOUR HEALTH DATA
+• Save workouts to Health Connect with exercises, reps and rest periods
+• Include the weight of each set on devices that support it
+• See sleep, resting heart rate and heart rate variability beside your training
+• Review how your heart rate recovers between sets when your wearable records it
+
+FIND THE RIGHT EXERCISE
+Start with 44 built-in exercises and offline movement illustrations. Add your own, or download an optional library of 937 exercises.
+
+YOUR DATA STAYS YOURS
+Workouts are stored on your phone and logging works without internet. Export a backup whenever you want. RepForge has no analytics trackers, and the source code is public.
+
+Source code: https://github.com/Devasy/RepForge

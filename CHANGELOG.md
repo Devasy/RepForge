@@ -4,6 +4,24 @@ User-facing changes. Follow [the changelog format](docs/changelog-format.md).
 
 ## [Unreleased]
 
+## [2.2.9]
+
+### Features added
+
+- Bring your workout history from Hevy or Strong with a .csv export. Open Profile, then Import from Hevy or Strong. You see what was found before anything is saved, and importing the same file again adds no duplicates.
+- Keep exercises RepForge does not recognise under their own names, so your sets never land on the wrong lift.
+
+### Changes
+
+- Save long workouts faster.
+- Name the app an imported workout came from in its details.
+
+### Known limitations
+
+- Warm-up sets, distance cardio and per-set effort ratings are left out of Hevy and Strong imports. The preview shows how many.
+- Assisted and bodyweight pull-ups, dips and push-ups import with an unknown load, because the exports do not include your body weight.
+- Workouts you already imported from Hevy or Strong can appear twice if you also import them from Health Connect afterwards.
+
 ## [2.2.8]
 
 ### Changes

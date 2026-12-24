@@ -623,6 +623,13 @@ class WorkoutSession {
             .fold(0, (sum, set) => sum + set.timeTaken!),
   );
 
+  /// The app an imported workout came from, for display.
+  String get importOriginLabel => switch (importSource?['origin']) {
+    'hevy' => 'Hevy',
+    'strong' => 'Strong',
+    _ => 'Health Connect',
+  };
+
   String? get displayNotes {
     if (importSource != null) {
       final title = importSource!['rawRecord']?['title'];

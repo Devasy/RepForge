@@ -16,6 +16,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'extended_exercise_library.dart';
+import 'workout_csv_import.dart';
+import 'workout_csv_parser.dart';
 import 'utils/muscle_intensity_validation.dart';
 
 import 'package:flutter/foundation.dart';
@@ -196,7 +198,24 @@ class WorkoutProvider extends ChangeNotifier {
     await _storage.init();
     await loadAllData();
     await _trainAllGrowthModels();
+    await _refreshImportedTargets();
     await _restoreDraftIfAny();
+  }
+
+  Set<String> get _importedExerciseIds => {
+    for (final session in _sessions)
+      if (session.importSource != null)
+        for (final log in session.exercises) log.exerciseId,
+  };
+
+  /// Finishes target updates that an import saved its workouts without.
+  Future<void> _refreshImportedTargets() async {
+    try {
+      await _recalculateTargets(_importedExerciseIds);
+    } catch (error) {
+      debugPrint('Could not refresh targets for imports: $error');
+    }
+    notifyListeners();
   }
 
   Future<void> loadAllData() async {
@@ -214,12 +233,7 @@ class WorkoutProvider extends ChangeNotifier {
     if (_extendedLibrary != null) {
       _allExercises = _extendedLibrary!.mergeExercises(_allExercises);
     }
-    await _persistImportedExercises(
-      _sessions
-          .where((s) => s.importSource != null)
-          .expand((s) => s.exercises)
-          .map((log) => log.exerciseId),
-    );
+    await _persistImportedExercises(_importedExerciseIds);
     _invalidateHistoryCache();
     await programManager.loadPrograms();
     notifyListeners();
@@ -1232,6 +1246,60 @@ class WorkoutProvider extends ChangeNotifier {
         );
       }
     }
+    report.refreshPending = !await _refreshImportedWorkouts();
+    return report;
+  }
+
+  CsvImportPlan planCsvImport(WorkoutCsvFile file, WorkoutCsvUnit unit) =>
+      WorkoutCsvImport(
+        file: file,
+        unit: unit,
+        exercises: _allExercises,
+        existing: _sessions,
+      ).plan();
+
+  Future<WorkoutImportReport> importCsvPlan(CsvImportPlan plan) =>
+      _queueSessionWrite(() => _importCsvPlan(plan));
+
+  Future<WorkoutImportReport> _importCsvPlan(CsvImportPlan plan) async {
+    // Another import can finish while the preview is open, so check again.
+    final sessions = plan.newSessions
+        .where((s) => !WorkoutCsvImport.isSaved(s.id, s.date, _sessions))
+        .toList();
+    final report = WorkoutImportReport()
+      ..current =
+          plan.alreadySaved + plan.newSessions.length - sessions.length;
+    final usedIds = {
+      for (final session in sessions)
+        for (final log in session.exercises) log.exerciseId,
+    };
+    final newExercises = plan.newExercises
+        .where((e) => usedIds.contains(e.id) && getExercise(e.id) == null)
+        .toList();
+    // Exercises first, so no saved workout can point at a missing one.
+    for (final exercise in newExercises) {
+      await _storage.saveCustomExercise(exercise);
+    }
+    _allExercises = [..._allExercises, ...newExercises];
+    await _persistImportedExercises(usedIds);
+    final saved = <WorkoutSession>[];
+    for (final session in sessions) {
+      try {
+        await _storage.saveWorkoutSession(session);
+        saved.add(session);
+      } catch (error) {
+        debugPrint('Could not save an imported workout: $error');
+        report.issues.add('Could not save the workout from ${session.date}.');
+      }
+    }
+    report.added = saved.length;
+    _sessions = [..._sessions, ...saved]
+      ..sort((a, b) => b.date.compareTo(a.date));
+    _invalidateHistoryCache();
+    _pendingImportRefresh.addAll(
+      saved.expand((s) => s.exercises).map((log) => log.exerciseId),
+    );
+    _importHistoryRefreshPending |= saved.isNotEmpty;
     report.refreshPending = !await _refreshImportedWorkouts();
     return report;
   }
