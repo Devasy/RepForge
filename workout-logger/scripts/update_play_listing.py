@@ -29,18 +29,23 @@ def read_listing(folder):
 def update(api, language, listing, *, publish):
     edit = f"/edits/{api('POST', '/edits', {})['id']}"
     path = f'{edit}/listings/{language}'
-    current = api('GET', path)
-    changed = {key: text for key, text in listing.items() if current.get(key) != text}
-    for key, text in changed.items():
-        print(f'--- {key} now\n{current.get(key)}\n+++ {key} new\n{text}\n')
-    if changed and publish:
-        api('PATCH', path, listing)
-        api('POST', f'{edit}:commit')
-        print('Sent to Google Play. Changes can wait for Google review.')
-        return True
-    api('DELETE', edit)
-    print('Preview only; nothing was changed.' if changed else 'The listing already matches.')
-    return False
+    committed = False
+    try:
+        current = api('GET', path)
+        changed = {key: text for key, text in listing.items() if current.get(key) != text}
+        for key, text in changed.items():
+            print(f'--- {key} now\n{current.get(key)}\n+++ {key} new\n{text}\n')
+        if changed and publish:
+            api('PATCH', path, listing)
+            api('POST', f'{edit}:commit')
+            committed = True
+            print('Sent to Google Play. Changes can wait for Google review.')
+        else:
+            print('Preview only; nothing was changed.' if changed else 'The listing already matches.')
+    finally:
+        if not committed:
+            api('DELETE', edit)
+    return committed
 
 
 def google_api(key_json):
@@ -61,7 +66,7 @@ def google_api(key_json):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--language', default='en-US')
+    parser.add_argument('--language', default='en-GB')
     parser.add_argument('--publish', action='store_true', help='without this, only preview')
     args = parser.parse_args()
     try:

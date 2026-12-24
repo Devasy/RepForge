@@ -25,19 +25,32 @@ class PlayListingTest(unittest.TestCase):
 
     def test_preview_discards_the_edit(self):
         api = FakeApi()
-        play.update(api, 'en-US', self.listing, publish=False)
+        play.update(api, 'en-GB', self.listing, publish=False)
         self.assertFalse([c for c in api.calls if c[1].endswith(':commit')])
         self.assertEqual(api.calls[-1][:2], ('DELETE', '/edits/e1'))
 
     def test_publish_sends_only_the_three_texts_then_commits(self):
         api = FakeApi()
-        play.update(api, 'en-US', self.listing, publish=True)
-        self.assertEqual(api.sent('PATCH'), [('PATCH', '/edits/e1/listings/en-US', self.listing)])
+        play.update(api, 'en-GB', self.listing, publish=True)
+        self.assertEqual(api.sent('PATCH'), [('PATCH', '/edits/e1/listings/en-GB', self.listing)])
         self.assertEqual(api.calls[-1][1], '/edits/e1:commit')
+
+    def test_a_failed_run_discards_the_edit(self):
+        api = FakeApi()
+
+        def failing(method, path, body=None):
+            result = api(method, path, body)
+            if method == 'GET':
+                raise RuntimeError('not found')
+            return result
+
+        with self.assertRaises(RuntimeError):
+            play.update(failing, 'en-GB', self.listing, publish=True)
+        self.assertEqual(api.calls[-1][:2], ('DELETE', '/edits/e1'))
 
     def test_nothing_is_committed_when_the_text_already_matches(self):
         api = FakeApi(self.listing)
-        self.assertFalse(play.update(api, 'en-US', self.listing, publish=True))
+        self.assertFalse(play.update(api, 'en-GB', self.listing, publish=True))
         self.assertFalse(api.sent('PATCH'))
 
     def test_text_over_the_play_limit_is_rejected(self):
@@ -48,7 +61,7 @@ class PlayListingTest(unittest.TestCase):
                 play.read_listing(Path(folder))
 
     def test_committed_listing_fits(self):
-        play.read_listing(play.ROOT / 'play-store' / 'en-US')
+        play.read_listing(play.ROOT / 'play-store' / 'en-GB')
 
 
 if __name__ == '__main__':
