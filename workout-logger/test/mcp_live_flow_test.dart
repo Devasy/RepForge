@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:repforge/models/models.dart';
 import 'package:repforge/services/ai/coach_tool_service.dart';
@@ -100,6 +102,57 @@ void main() {
         resolution.completeError(StateError('Address unavailable'));
         await expected;
         expect(controller.isActive, isFalse);
+      },
+    );
+  }
+
+  for (final serviceStarts in [true, false]) {
+    test(
+      serviceStarts
+          ? 'pairing survives switching apps and stops from the notification'
+          : 'pairing stops on switching apps without a background service',
+      () async {
+        const channel = MethodChannel('repforge/mcp_pairing');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        final calls = <String>[];
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          calls.add(call.method);
+          return call.method == 'startBackground' ? serviceStarts : null;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        final storage = MockStorageService();
+        final provider = WorkoutProvider(
+          storage,
+          mlService: MockMLService(),
+          programManager: ProgramManager(storage),
+        );
+        addTearDown(provider.dispose);
+        final controller = LiveMcpBetaController(
+          CoachToolService(
+            workoutProvider: provider,
+            prManager: PRManager(storage),
+          ),
+          McpActivityStore(storage),
+          resolveAddress: () async => InternetAddress.loopbackIPv4,
+        );
+        addTearDown(controller.dispose);
+        await controller.start(saveActivity: false);
+
+        controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+        await pumpEventQueue();
+        expect(controller.isActive, serviceStarts);
+        expect(calls.contains('setKeepScreenOn'), !serviceStarts);
+        if (!serviceStarts) return;
+
+        await messenger.handlePlatformMessage(
+          channel.name,
+          channel.codec.encodeMethodCall(const MethodCall('disconnect')),
+          (_) {},
+        );
+        await pumpEventQueue();
+        expect(controller.isActive, isFalse);
+        expect(calls, contains('stopBackground'));
       },
     );
   }

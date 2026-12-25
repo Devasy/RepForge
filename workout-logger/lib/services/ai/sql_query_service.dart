@@ -1,7 +1,4 @@
-// Executes model-submitted read-only SQL against a dedicated read-only
-// connection to the app's live SQLite database. Used only by the coach's
-// run_sql_query tool — never the app's own read/write connection. See
-// docs/superpowers/specs/2026-08-08-sqlite-migration-and-coach-sql-tool-design.md §7.
+// Runs model-submitted SELECTs for the run_sql_query tool on the app's own connection.
 
 import 'package:sqflite/sqflite.dart';
 
@@ -14,18 +11,9 @@ class SqlValidationException implements Exception {
 }
 
 class SqlQueryService {
-  SqlQueryService(this.databasePath);
+  SqlQueryService(this._database);
 
-  final String databasePath;
-
-  static const _busyRetryDelays = [
-    Duration(milliseconds: 50),
-    Duration(milliseconds: 100),
-    Duration(milliseconds: 200),
-    Duration(milliseconds: 400),
-  ];
-  static const _busyRetryWindow = Duration(seconds: 2);
-  static const _sqliteBusy = 5;
+  final Database _database;
 
   static const _forbiddenKeywords = [
     'INSERT',
@@ -106,41 +94,32 @@ class SqlQueryService {
       return {'error': e.message};
     }
 
-    final elapsed = Stopwatch()..start();
     try {
-      for (var retry = 0; ; retry++) {
-        Database? db;
-        try {
-          // sqflite's shared instances are keyed by path, even for read-only
-          // opens. Use a separate instance so closing it leaves the writer open.
-          db = await openReadOnlyDatabase(databasePath, singleInstance: false);
-          final rows = await db.rawQuery(
-            'SELECT * FROM (\n$safeQuery\n) LIMIT ?',
-            [cappedLimit + 1],
-          );
-          final returned = rows.take(cappedLimit).toList();
-          return {
-            'row_count': returned.length,
-            'rows': returned,
-            'truncated': rows.length > cappedLimit,
-            'row_limit': cappedLimit,
-          };
-        } on DatabaseException catch (e) {
-          final code = e.getResultCode();
-          // SQLite extended result codes store the primary code in the low byte.
-          if (code == null || (code & 0xff) != _sqliteBusy) rethrow;
-        } finally {
-          await db?.close();
-        }
-
-        if (retry == _busyRetryDelays.length ||
-            elapsed.elapsed + _busyRetryDelays[retry] >= _busyRetryWindow) {
-          return {'error': 'The database is busy. Try the query again.'};
-        }
-        await Future<void>.delayed(_busyRetryDelays[retry]);
-      }
+      final rows = await _database.transaction(
+        (txn) => _readOnly(txn, safeQuery, cappedLimit + 1),
+      );
+      return {
+        'row_count': rows.length.clamp(0, cappedLimit),
+        'rows': rows.take(cappedLimit).toList(),
+        'truncated': rows.length > cappedLimit,
+        'row_limit': cappedLimit,
+      };
     } catch (e) {
       return {'error': 'Query failed: $e'};
+    }
+  }
+
+  // A second connection can hit SQLITE_BUSY, and on Android it shares sqflite's one worker thread.
+  static Future<List<Map<String, Object?>>> _readOnly(
+    Transaction txn,
+    String query,
+    int limit,
+  ) async {
+    await txn.execute('PRAGMA query_only = ON');
+    try {
+      return await txn.rawQuery('SELECT * FROM (\n$query\n) LIMIT ?', [limit]);
+    } finally {
+      await txn.execute('PRAGMA query_only = OFF');
     }
   }
 }

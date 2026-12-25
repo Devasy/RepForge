@@ -112,10 +112,11 @@ class CoachToolService {
   List<Tool> buildTools() => [
     Tool(
       functionDeclarations: [
+        if (_sql != null) _runSqlQueryDeclaration,
         ...CoachProgramTools.declarations,
         FunctionDeclaration(
           'get_progress_overview',
-          'Start here for overall or multi-muscle progress. Retrieves logged exercises and dated first/latest observed sets within the requested window, grouped by major muscle. Includes coverage gaps; follow up with get_exercise_performance for details. Does not infer hypertrophy from tonnage.',
+          'Quick overall or multi-muscle progress summary. Retrieves logged exercises and dated first/latest observed sets within the requested window, grouped by major muscle. Includes coverage gaps; follow up with get_exercise_performance for details. Does not infer hypertrophy from tonnage.',
           Schema.object(
             properties: {
               'days': Schema.integer(
@@ -549,7 +550,6 @@ class CoachToolService {
             },
           ),
         ),
-        if (_sql != null) _runSqlQueryDeclaration,
       ],
     ),
   ];
@@ -558,10 +558,11 @@ class CoachToolService {
   /// SqlQueryService is wired (i.e. the app has cut over to SQLite).
   FunctionDeclaration get _runSqlQueryDeclaration => FunctionDeclaration(
     'run_sql_query',
-    'Run a read-only SQL SELECT query directly against the workout database '
-        'for complex questions and to verify contradictory or incomplete tool results (custom joins, filters, '
-        'or aggregations). Tables:\n'
+    'Primary tool for training history, habits, schedules, comparisons and trends: run one read-only '
+        'SELECT against the workout database. One aggregated query replaces many narrower calls. '
+        'Use the specialized tools for saved programs, goals, PRs, recovery and changes. Tables:\n'
         'sessions(id, date, routine_id, duration_min, notes, hc_synced_at, session_effort, program_id, program_day_id, program_week_number, import_source)\n'
+        'sessions.date is a local ISO timestamp including the time of day, so use it for training-time habits.\n'
         'exercise_logs(id, session_id, exercise_id, notes, handle)\n'
         'sets(id, exercise_log_id, weight, reps, is_dropset, drops_json, '
         'time_taken, timestamp, assist_weight, extra_weight, handle, body_weight_at_log, load_mode, load_encoding_version)\n'
@@ -577,7 +578,7 @@ class CoachToolService {
         'health_samples(id, type, start_ts, end_ts, utc_ts, value) — type is '
         'heart_rate | resting_heart_rate | hrv_rmssd; one row per Health '
         'Connect sample. Join on start_ts/end_ts (local wall-clock, same clock as '
-        'workout_sessions.date); utc_ts is the UTC instant, for ordering '
+        'sessions.date); utc_ts is the UTC instant, for ordering '
         'and de-duplication only\n'
         'sleep_sessions(id, start_ts, end_ts, light_min, deep_min, rem_min, '
         'awake_min) — one row per night; start_ts/end_ts are local '

@@ -217,8 +217,9 @@ class _McpPairingSection extends StatelessWidget {
       const SizedBox(height: AppSpacing.sm),
       const Text(
         'Use RepForge in Codex, Claude Code, or Antigravity through '
-        'the desktop MCP companion. Keep RepForge open, the phone '
-        'screen awake, and both devices on the same Wi-Fi network.',
+        'the desktop MCP companion. Keep both devices on the same Wi-Fi '
+        'network. You can switch apps while pairing is on. Swiping RepForge '
+        'away or choosing Disconnect in the notification ends it.',
       ),
       const SizedBox(height: AppSpacing.md),
       if (isActive) ...[

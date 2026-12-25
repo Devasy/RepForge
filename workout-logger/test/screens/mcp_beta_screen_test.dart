@@ -104,18 +104,25 @@ void main() {
     addTearDown(controller.dispose);
     await controller.activity.record(
       controller.activity.beginSession(),
-      title: 'Completed',
+      title: 'Result',
       tool: 'get_training_programs',
-      details: {'name': 'Summer training'},
+      details: {
+        'arguments': <String, Object?>{},
+        'result': {'name': 'Summer training'},
+      },
     );
     await _mount(tester, controller);
     await tester.pumpAndSettle();
     await tester.tap(find.text('MCP activity'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Summer training'), findsNothing);
-    await tester.tap(find.text('Completed'));
+    await tester.tap(find.text('Read your training programs'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Summer training'), findsOneWidget);
+    expect(find.text('name: Summer training'), findsOneWidget);
+    expect(find.textContaining('{'), findsNothing);
+    await tester.tap(find.text('Show raw data'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('{'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
   });
 

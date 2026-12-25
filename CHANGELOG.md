@@ -4,6 +4,27 @@ User-facing changes. Follow [the changelog format](docs/changelog-format.md).
 
 ## [Unreleased]
 
+## [2.3.0]
+
+### Features added
+
+- Read desktop AI activity as a timeline that says what was looked up, what was found and which changes you approved. The raw data is still one tap away.
+- Get a notification when a desktop AI change is waiting for your review.
+
+### Changes
+
+- Keep desktop AI pairing on while you use other apps. Disconnect any time from the notification.
+- Let AI Coach and desktop AI answer questions about your training history with fewer lookups.
+
+### Fixes
+
+- Fix AI searches of your training data failing with a "database is locked" error.
+- Show the right totals for sleep across month boundaries, and include the whole last day in workout date ranges.
+
+### Known limitations
+
+- Swiping RepForge away ends desktop AI pairing.
+
 ## [2.2.9]
 
 ### Features added

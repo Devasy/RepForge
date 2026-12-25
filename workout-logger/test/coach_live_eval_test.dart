@@ -160,7 +160,7 @@ void main() {
         final tools = CoachToolService(
           workoutProvider: wp,
           prManager: pr,
-          sqlQuery: SqlQueryService(path),
+          sqlQuery: SqlQueryService(storage.database),
         );
         final readTools = [
           Tool(

@@ -265,7 +265,7 @@ class WorkoutLoggerApp extends StatelessWidget {
         ),
         // CoachToolService backs AI tool calls; reads from WorkoutProvider + PRManager.
         // run_sql_query is only offered once the app has cut over to SQLite —
-        // it needs a live database file to open a read-only connection against.
+        // it queries the live SQLite connection.
         Provider<CoachToolService>(
           create: (ctx) => CoachToolService(
             workoutProvider: ctx.read<WorkoutProvider>(),
@@ -273,7 +273,7 @@ class WorkoutLoggerApp extends StatelessWidget {
             healthHistory: ctx.read<HealthHistoryManager>(),
             sqlQuery: _storageService is SqliteStorageService
                 ? SqlQueryService(
-                    (_storageService as SqliteStorageService).databasePath,
+                    (_storageService as SqliteStorageService).database,
                   )
                 : null,
           ),

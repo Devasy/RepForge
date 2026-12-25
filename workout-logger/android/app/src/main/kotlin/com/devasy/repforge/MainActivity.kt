@@ -14,6 +14,7 @@ import java.net.Inet4Address
 class MainActivity : FlutterFragmentActivity() {
     private var permissionResult: MethodChannel.Result? = null
     private var localNetworkResult: MethodChannel.Result? = null
+    private var disconnectPairing: (() -> Unit)? = null
 
     private companion object {
         const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
@@ -59,9 +60,20 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "repforge/mcp_pairing")
-            .setMethodCallHandler { call, result ->
-                if (call.method == "setKeepScreenOn") {
+        val pairing = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "repforge/mcp_pairing")
+        val disconnect = { pairing.invokeMethod("disconnect", null) }
+        disconnectPairing = disconnect
+        McpPairingService.onDisconnect = disconnect
+        pairing.setMethodCallHandler { call, result ->
+                if (call.method == "startBackground") {
+                    result.success(McpPairingService.start(this))
+                } else if (call.method == "stopBackground") {
+                    McpPairingService.stop(this)
+                    result.success(null)
+                } else if (call.method == "showPending") {
+                    McpPairingService.showPending(this, (call.arguments as? Number)?.toInt() ?: 0)
+                    result.success(null)
+                } else if (call.method == "setKeepScreenOn") {
                     val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                     if (call.arguments == true) {
                         window.addFlags(flag)
@@ -84,6 +96,15 @@ class MainActivity : FlutterFragmentActivity() {
                     requestPermissions(arrayOf(LOCAL_NETWORK_PERMISSION), LOCAL_NETWORK_REQUEST)
                 }
             }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        // The pairing server lives in this engine, so the service must not outlive it.
+        if (McpPairingService.onDisconnect === disconnectPairing) {
+            McpPairingService.onDisconnect = null
+            McpPairingService.stop(this)
+        }
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     @Suppress("DEPRECATION")

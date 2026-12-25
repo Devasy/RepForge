@@ -107,7 +107,7 @@ void main() {
         final withSql = CoachToolService(
           workoutProvider: provider,
           prManager: pr,
-          sqlQuery: SqlQueryService(dbPath),
+          sqlQuery: SqlQueryService(sqliteStorage.database),
         );
 
         final declared =

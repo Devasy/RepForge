@@ -30,45 +30,46 @@ void main() {
   });
 
   test('valid SELECT returns rows', () async {
-    final service = SqlQueryService(dbPath);
+    final service = SqlQueryService(seedDb);
     final result = await service.runQuery('SELECT * FROM widgets ORDER BY id');
     expect(result['row_count'], 2);
     expect((result['rows'] as List).first, {'id': 1, 'name': 'foo'});
   });
 
   test('rejects non-SELECT statements', () async {
-    final service = SqlQueryService(dbPath);
+    final service = SqlQueryService(seedDb);
     final result = await service.runQuery('DELETE FROM widgets');
     expect(result['error'], contains('Only SELECT'));
   });
 
   test('rejects multi-statement input', () async {
-    final service = SqlQueryService(dbPath);
+    final service = SqlQueryService(seedDb);
     final result = await service.runQuery('SELECT * FROM widgets; DROP TABLE widgets;');
     expect(result['error'], contains('single SQL statement'));
   });
 
   test('caps row count via limit', () async {
-    final service = SqlQueryService(dbPath);
+    final service = SqlQueryService(seedDb);
     final result = await service.runQuery('SELECT * FROM widgets', limit: 1);
     expect(result['row_count'], 1);
     expect(result['truncated'], isTrue);
   });
 
   test('returns error map instead of throwing on invalid SQL', () async {
-    final service = SqlQueryService(dbPath);
+    final service = SqlQueryService(seedDb);
     final result = await service.runQuery('SELECT * FROM does_not_exist');
     expect(result['error'], contains('no such table: does_not_exist'));
   });
 
-  test('retries a read after an exclusive write lock clears', () async {
-    final service = SqlQueryService(dbPath);
+  test('waits for an open exclusive write instead of reporting a lock', () async {
+    final service = SqlQueryService(seedDb);
 
     late Future<Map<String, Object?>> pendingRead;
     await seedDb.transaction((txn) async {
       await txn.insert('widgets', {'id': 3, 'name': 'baz'});
       pendingRead = service.runQuery('SELECT name FROM widgets WHERE id = 3');
-      await Future<void>.delayed(const Duration(milliseconds: 150));
+      // Longer than any retry window: the read must queue, not give up.
+      await Future<void>.delayed(const Duration(seconds: 3));
     }, exclusive: true);
 
     final result = await pendingRead;
@@ -78,15 +79,28 @@ void main() {
     ]);
   });
 
-  test('reports busy when an exclusive write lock persists', () async {
-    final service = SqlQueryService(dbPath);
+  test('the app can write again after a query succeeds or fails', () async {
+    final service = SqlQueryService(seedDb);
+    await service.runQuery('SELECT * FROM widgets');
+    await seedDb.insert('widgets', {'id': 4, 'name': 'after success'});
+    await service.runQuery('SELECT * FROM does_not_exist');
+    await seedDb.insert('widgets', {'id': 5, 'name': 'after failure'});
+    final result = await service.runQuery('SELECT * FROM widgets');
+    expect(result['row_count'], 4);
+  });
 
-    final result = await seedDb.transaction((txn) {
-      return service.runQuery('SELECT * FROM widgets');
-    }, exclusive: true);
-
-    expect(result['error'], contains('database is busy'));
-    expect((await seedDb.rawQuery('SELECT * FROM widgets')).length, 2);
+  test('concurrent queries and app writes all complete', () async {
+    final service = SqlQueryService(seedDb);
+    final results = await Future.wait([
+      for (var i = 10; i < 20; i++) ...[
+        service.runQuery('SELECT COUNT(*) AS n FROM widgets'),
+        seedDb
+            .insert('widgets', {'id': i, 'name': 'w$i'})
+            .then((_) => <String, Object?>{}),
+      ],
+    ]);
+    expect(results.where((r) => r['error'] != null), isEmpty);
+    expect((await seedDb.query('widgets')).length, 12);
   });
 
   for (final query in const [
@@ -97,37 +111,37 @@ void main() {
     'SELECT messages_json FROM widgets',
   ]) {
     test('rejects direct conversation storage access: $query', () async {
-      final result = await SqlQueryService(dbPath).runQuery(query);
+      final result = await SqlQueryService(seedDb).runQuery(query);
       expect(result['error'], contains('restricted table'));
     });
   }
 
   test('rejects queries reading the settings table', () async {
-    final service = SqlQueryService(dbPath);
+    final service = SqlQueryService(seedDb);
     final result = await service.runQuery('SELECT * FROM settings');
     expect(result['error'], contains('restricted table'));
   });
 
   test('rejects queries reading sqlite_master', () async {
-    final service = SqlQueryService(dbPath);
+    final service = SqlQueryService(seedDb);
     final result = await service.runQuery('SELECT * FROM sqlite_master');
     expect(result['error'], contains('restricted table'));
   });
 
   test('rejects queries reading sqlite_temp_schema', () async {
-    final service = SqlQueryService(dbPath);
+    final service = SqlQueryService(seedDb);
     final result = await service.runQuery('SELECT * FROM sqlite_temp_schema');
     expect(result['error'], contains('restricted table'));
   });
 
   test('rejects queries reading sqlite_dbpage', () async {
-    final service = SqlQueryService(dbPath);
+    final service = SqlQueryService(seedDb);
     final result = await service.runQuery('SELECT * FROM sqlite_dbpage');
     expect(result['error'], contains('restricted table'));
   });
 
   test('rejects queries reading pragma_table_list', () async {
-    final service = SqlQueryService(dbPath);
+    final service = SqlQueryService(seedDb);
     final result = await service.runQuery('SELECT * FROM pragma_table_list');
     expect(result['error'], contains('restricted table'));
   });
@@ -141,30 +155,25 @@ void main() {
     'sqlite_stat4',
   ]) {
     test('rejects queries reading $table', () async {
-      final service = SqlQueryService(dbPath);
+      final service = SqlQueryService(seedDb);
       final result = await service.runQuery('SELECT * FROM $table');
       expect(result['error'], contains('restricted table'));
     });
   }
 
   test('trailing line comment does not break the LIMIT wrapper', () async {
-    final service = SqlQueryService(dbPath);
+    final service = SqlQueryService(seedDb);
     final result = await service.runQuery('SELECT * FROM widgets -- get all');
     expect(result['error'], isNull);
     expect(result['row_count'], 2);
   });
 
   test('does not close the app\'s shared connection to the same path', () async {
-    final service = SqlQueryService(dbPath);
+    final service = SqlQueryService(seedDb);
 
     final first = await service.runQuery('SELECT * FROM widgets ORDER BY id');
     expect(first['error'], isNull);
 
-    // Regression: opening a read-only connection at the same path as an
-    // already-open shared connection returns that shared instance unless
-    // singleInstance: false is passed. Closing it after the first query
-    // would then break every later access to the app's real connection —
-    // including seedDb here, standing in for the app's live database.
     final rows = await seedDb.rawQuery('SELECT * FROM widgets ORDER BY id');
     expect(rows.length, 2);
 
@@ -204,7 +213,7 @@ void main() {
       'awake_min': 5,
     });
 
-    final service = SqlQueryService(dbPath);
+    final service = SqlQueryService(seedDb);
     final result = await service.runQuery('''
       SELECT w.name AS widget_name, s.deep_min AS deep_min, h.value AS resting_hr
       FROM widgets w, sleep_sessions s

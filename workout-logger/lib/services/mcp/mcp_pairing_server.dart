@@ -17,8 +17,7 @@ class McpPairingServer {
     this.onStopped,
     Future<InternetAddress> Function()? resolveAddress,
     this.pairingDuration = const Duration(hours: 2),
-  }) : _resolveAddress = resolveAddress ?? _resolveLanAddress,
-       _keepAndroidScreenOn = resolveAddress == null && Platform.isAndroid;
+  }) : _resolveAddress = resolveAddress ?? _resolveLanAddress;
 
   final List<Map<String, Object?>> Function() listTools;
   final Future<Map<String, Object?>> Function(
@@ -28,7 +27,6 @@ class McpPairingServer {
   callTool;
   final void Function()? onStopped;
   final Future<InternetAddress> Function() _resolveAddress;
-  final bool _keepAndroidScreenOn;
   final Duration pairingDuration;
 
   static const _channel = MethodChannel('repforge/mcp_pairing');
@@ -110,7 +108,6 @@ class McpPairingServer {
       onError: (Object _) => stopIfCurrent(),
       onDone: stopIfCurrent,
     );
-    _setScreenOn(true);
     return code;
   }
 
@@ -128,17 +125,10 @@ class McpPairingServer {
     _pairing = null;
     pairing?.expiry.cancel();
     final closing = pairing?.server.close(force: true);
-    if (pairing != null) _setScreenOn(false);
     try {
       onStopped?.call();
     } finally {
       await closing;
-    }
-  }
-
-  void _setScreenOn(bool enabled) {
-    if (_keepAndroidScreenOn) {
-      _channel.invokeMethod<void>('setKeepScreenOn', enabled).ignore();
     }
   }
 
