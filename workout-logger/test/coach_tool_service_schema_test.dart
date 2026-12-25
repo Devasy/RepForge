@@ -4,9 +4,12 @@ import 'package:repforge/services/ai/sql_query_service.dart';
 import 'package:repforge/services/managers/pr_manager.dart';
 import 'package:repforge/services/managers/program_manager.dart';
 import 'package:repforge/services/workout_provider.dart';
+import 'package:sqflite/sqflite.dart';
 
 import 'test_utils/mock_ml_service.dart';
 import 'test_utils/mock_storage_service.dart';
+
+class _UnusedDatabase extends Fake implements Database {}
 
 void main() {
   test(
@@ -58,7 +61,7 @@ void main() {
     final tools = CoachToolService(
       workoutProvider: wp,
       prManager: prm,
-      sqlQuery: SqlQueryService('unused.db'),
+      sqlQuery: SqlQueryService(_UnusedDatabase()),
     );
 
     final decl = tools.buildTools().single.functionDeclarations!.firstWhere(

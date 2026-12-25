@@ -75,7 +75,7 @@ void main() {
   test(
     'period comparison preserves built-in logs and does not multiply overlapping activations',
     () async {
-      final result = await SqlQueryService(path).runQuery('''
+      final result = await SqlQueryService(db).runQuery('''
 SELECT s.date AS session_date, l.exercise_id, e.name,
        SUM(t.weight * t.reps) AS tonnage, MAX(t.weight) AS maximum_load
 FROM sessions s JOIN exercise_logs l ON l.session_id = s.id
@@ -99,7 +99,7 @@ GROUP BY s.id, s.date, l.exercise_id, e.name ORDER BY s.date
   test(
     'exact PR verification returns observed pairs instead of independent maxima',
     () async {
-      final result = await SqlQueryService(path).runQuery('''
+      final result = await SqlQueryService(db).runQuery('''
 SELECT s.date AS session_date, t.weight, t.reps FROM sessions s
 JOIN exercise_logs l ON l.session_id = s.id JOIN sets t ON t.exercise_log_id = l.id
 WHERE l.exercise_id = 'incline' ORDER BY t.weight DESC, t.reps DESC LIMIT 1
@@ -112,7 +112,7 @@ WHERE l.exercise_id = 'incline' ORDER BY t.weight DESC, t.reps DESC LIMIT 1
   test(
     'sleep coverage stays missing rather than becoming zero or proving recovery',
     () async {
-      final result = await SqlQueryService(path).runQuery('''
+      final result = await SqlQueryService(db).runQuery('''
 SELECT COUNT(DISTINCT s.id) AS training_sessions,
 COUNT(DISTINCT h.start_ts) AS matched_sleep_nights, AVG(h.deep_min) AS mean_deep_sleep
 FROM sessions s LEFT JOIN sleep_sessions h ON date(h.start_ts) = date(s.date)
@@ -128,7 +128,7 @@ WHERE s.date >= '2026-05-07'
   test(
     'routine-specific detailed query preserves the requested window and handle',
     () async {
-      final result = await SqlQueryService(path).runQuery('''
+      final result = await SqlQueryService(db).runQuery('''
 WITH observations AS (
  SELECT s.date AS session_date, l.handle, t.weight, t.reps
  FROM sessions s JOIN exercise_logs l ON l.session_id = s.id

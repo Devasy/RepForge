@@ -169,6 +169,7 @@ class _McpBetaScreenState extends State<McpBetaScreen> {
             children: [
               _McpPairingSection(
                 isActive: controller.isActive,
+                survivesAppSwitch: controller.survivesAppSwitch,
                 code: controller.pairingCode,
                 busy: _busy,
                 onStart: () => _start(controller),
@@ -195,6 +196,7 @@ class _McpBetaScreenState extends State<McpBetaScreen> {
 class _McpPairingSection extends StatelessWidget {
   const _McpPairingSection({
     required this.isActive,
+    required this.survivesAppSwitch,
     required this.code,
     required this.busy,
     required this.onStart,
@@ -203,6 +205,7 @@ class _McpPairingSection extends StatelessWidget {
   });
 
   final bool isActive;
+  final bool survivesAppSwitch;
   final String? code;
   final bool busy;
   final VoidCallback onStart;
@@ -217,8 +220,9 @@ class _McpPairingSection extends StatelessWidget {
       const SizedBox(height: AppSpacing.sm),
       const Text(
         'Use RepForge in Codex, Claude Code, or Antigravity through '
-        'the desktop MCP companion. Keep RepForge open, the phone '
-        'screen awake, and both devices on the same Wi-Fi network.',
+        'the desktop MCP companion. Keep both devices on the same Wi-Fi '
+        'network. You can usually switch apps while pairing is on. Swiping RepForge '
+        'away or choosing Disconnect in the notification ends it.',
       ),
       const SizedBox(height: AppSpacing.md),
       if (isActive) ...[
@@ -226,6 +230,14 @@ class _McpPairingSection extends StatelessWidget {
           'Pairing is active. Keep the code private. Stop pairing to '
           'disconnect the desktop and revoke its access.',
         ),
+        if (!survivesAppSwitch) ...[
+          const SizedBox(height: AppSpacing.sm),
+          const Text(
+            'Keep RepForge open. Android did not allow this pairing to run in '
+            'the background, so switching apps ends it.',
+            style: TextStyle(color: AppColors.warning),
+          ),
+        ],
         const SizedBox(height: AppSpacing.sm),
         Wrap(
           spacing: AppSpacing.sm,

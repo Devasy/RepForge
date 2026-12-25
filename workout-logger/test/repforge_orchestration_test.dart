@@ -596,7 +596,7 @@ void main() {
       );
       expect(
         (await SqlQueryService(
-          path,
+          storage.database,
         ).runQuery('SELECT * FROM repforge_ai_runs'))['error'],
         contains('restricted'),
       );

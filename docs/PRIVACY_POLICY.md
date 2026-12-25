@@ -59,7 +59,7 @@ RepForge includes an optional AI Coach and Routine Optimizer feature powered by 
 ### Desktop AI access (MCP beta)
 
 - **Explicit consent:** Start a session in **Profile → Desktop AI access (beta)** to let the paired computer use the Coach tools. Depending on your app data and Health Connect permissions, results can include workouts, routines, programs, sleep, heart rate, and recovery information. RepForge asks for approval on your phone before applying proposed changes.
-- **Local encrypted connection:** The desktop companion connects over an encrypted connection on your local network and verifies the phone's certificate fingerprint. Keep the temporary pairing code private. Stop pairing to revoke access. The session also expires after two hours or when RepForge moves to the background.
+- **Local encrypted connection:** The desktop companion connects over an encrypted connection on your local network and verifies the phone's certificate fingerprint. Keep the temporary pairing code private. Stop pairing to revoke access. A session you started keeps running while you use other apps, even if you do not allow notifications. If you allow them, Android shows one with a Disconnect button. If Android does not let the session run in the background, it ends when you leave RepForge. Otherwise, it ends when you disconnect, when you swipe RepForge away, or after two hours.
 - **Your chosen assistant:** The desktop assistant may send tool inputs or results to its model provider. Check the assistant and provider's terms for how they use, retain, or delete information they receive.
 - **Optional activity chats:** If you select **Save activity as a chat**, RepForge stores tool calls, result previews, approval decisions, and reports the desktop assistant explicitly sends. View or delete the stored chat from AI Coach history or the desktop AI access screen.
 
@@ -72,6 +72,7 @@ RepForge requests only the minimal set of permissions necessary to function:
 | :--- | :--- |
 | `INTERNET` | Supports app update checks, optional AI requests, catalogue downloads, and local desktop pairing. Core workout logging and analytics work offline. |
 | `ACCESS_LOCAL_NETWORK` | Allows the optional desktop beta to accept connections from a paired computer on supported Android versions. Requested when you start pairing. |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `CHANGE_NETWORK_STATE`, `WAKE_LOCK` | Keep a desktop pairing session you started reachable while you use other apps, for up to two hours. Not used at any other time. |
 | Health Connect Permissions (`READ_SLEEP`, `READ_HEART_RATE`, `READ_RESTING_HEART_RATE`, `READ_HEART_RATE_VARIABILITY`, `READ_EXERCISE`, `WRITE_EXERCISE`, `READ_HEALTH_DATA_HISTORY`) | Support workout sync and imports, readiness, and permitted health and workout analysis. History access extends the available date range where supported. Optional and revocable. |
 
 ---

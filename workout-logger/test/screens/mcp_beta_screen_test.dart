@@ -18,6 +18,8 @@ class _Controller extends McpBetaController {
   bool get isActive => pairingCode != null;
   @override
   List<McpApproval> pendingApprovals = [];
+  @override
+  bool survivesAppSwitch = true;
   final starts = <bool>[];
   final decisions = <(String, bool)>[];
 
@@ -25,6 +27,11 @@ class _Controller extends McpBetaController {
   Future<void> start({required bool saveActivity}) async {
     starts.add(saveActivity);
     pairingCode = 'private code';
+    notifyListeners();
+  }
+
+  void refuseBackground() {
+    survivesAppSwitch = false;
     notifyListeners();
   }
 
@@ -97,6 +104,86 @@ void main() {
     },
   );
 
+  testWidgets('says when switching apps would end the pairing', (tester) async {
+    final controller = _Controller()..pairingCode = 'private code';
+    addTearDown(controller.dispose);
+    await _mount(tester, controller);
+    expect(find.textContaining('Keep RepForge open'), findsNothing);
+    controller.refuseBackground();
+    await tester.pump();
+    expect(find.textContaining('Keep RepForge open'), findsOneWidget);
+  });
+
+  testWidgets('an open step updates when its approval changes', (tester) async {
+    final controller = _Controller();
+    addTearDown(controller.dispose);
+    final activity = controller.activity;
+    final id = activity.beginSession();
+    Future<void> record(String title) => activity.record(
+      id,
+      title: title,
+      tool: 'create_routine',
+      details: {'operation_id': 'op-1'},
+    );
+    await record('Approval requested');
+    await _mount(tester, controller);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('MCP activity'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create routine'));
+    await tester.pumpAndSettle();
+    Finder inSheet(String text) => find.descendant(
+      of: find.byType(DraggableScrollableSheet),
+      matching: find.textContaining(text),
+    );
+    expect(inSheet('Waiting for your approval'), findsOneWidget);
+    await record('Approval expired');
+    await tester.pumpAndSettle();
+    expect(inSheet('Waiting for your approval'), findsNothing);
+    expect(inSheet('Expired before review'), findsOneWidget);
+  });
+
+  testWidgets('an open step updates after its request is trimmed', (
+    tester,
+  ) async {
+    final controller = _Controller();
+    addTearDown(controller.dispose);
+    final activity = controller.activity;
+    final id = activity.beginSession();
+    Future<void> record(String title) => activity.record(
+      id,
+      title: title,
+      tool: 'create_routine',
+      details: {'operation_id': 'op-1'},
+    );
+    await record('Approval requested');
+    await _mount(tester, controller);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('MCP activity'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create routine'));
+    await tester.pumpAndSettle();
+
+    for (var i = 0; i < 249; i++) {
+      await activity.record(
+        id,
+        title: 'Result',
+        tool: 'get_all_routines',
+        details: const {},
+      );
+    }
+    await record('Approval expired');
+    await tester.pumpAndSettle();
+
+    expect(activity.chats.single.messages, hasLength(250));
+    Finder inSheet(String text) => find.descendant(
+      of: find.byType(DraggableScrollableSheet),
+      matching: find.textContaining(text),
+    );
+    expect(inSheet('Waiting for your approval'), findsNothing);
+    expect(inSheet('Expired before review'), findsOneWidget);
+  });
+
   testWidgets('saved activity opens as a chat without a composer', (
     tester,
   ) async {
@@ -104,18 +191,25 @@ void main() {
     addTearDown(controller.dispose);
     await controller.activity.record(
       controller.activity.beginSession(),
-      title: 'Completed',
+      title: 'Result',
       tool: 'get_training_programs',
-      details: {'name': 'Summer training'},
+      details: {
+        'arguments': <String, Object?>{},
+        'result': {'name': 'Summer training'},
+      },
     );
     await _mount(tester, controller);
     await tester.pumpAndSettle();
     await tester.tap(find.text('MCP activity'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Summer training'), findsNothing);
-    await tester.tap(find.text('Completed'));
+    await tester.tap(find.text('Read your training programs'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Summer training'), findsOneWidget);
+    expect(find.text('name: Summer training'), findsOneWidget);
+    expect(find.textContaining('{'), findsNothing);
+    await tester.tap(find.text('Show raw data'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('{'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
   });
 

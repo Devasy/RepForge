@@ -1402,6 +1402,9 @@ class ChatMessage {
   final WebSearchResult? webSearch;
   final String? dashboardJson;
 
+  /// Links the steps of one desktop change, even when its preview is cut off.
+  final String? operationId;
+
   ChatMessage({
     String? id,
     required this.role,
@@ -1412,6 +1415,7 @@ class ChatMessage {
     this.imageMimeType,
     this.webSearch,
     this.dashboardJson,
+    this.operationId,
   }) : id = id ?? _uuid.v4(),
        timestamp = timestamp ?? DateTime.now();
 
@@ -1425,6 +1429,7 @@ class ChatMessage {
     if (imageMimeType != null) 'imageMimeType': imageMimeType,
     if (webSearch != null) 'webSearch': webSearch!.toJson(),
     if (dashboardJson != null) 'dashboardJson': dashboardJson,
+    if (operationId != null) 'operationId': operationId,
   };
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
@@ -1436,6 +1441,7 @@ class ChatMessage {
     imageBytesBase64: json['imageBytesBase64'] as String?,
     imageMimeType: json['imageMimeType'] as String?,
     dashboardJson: json['dashboardJson'] as String?,
+    operationId: json['operationId'] as String?,
     webSearch: json['webSearch'] == null
         ? null
         : WebSearchResult.fromJson(
@@ -1454,6 +1460,7 @@ class ChatMessage {
     Object? dashboardJson = _sentinel,
   }) => ChatMessage(
     id: id,
+    operationId: operationId,
     dashboardJson: dashboardJson == _sentinel
         ? this.dashboardJson
         : dashboardJson as String?,

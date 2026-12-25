@@ -5,7 +5,7 @@ The companion gives a local MCP client access to a live RepForge session on your
 ## Connect
 
 1. Install [Node.js](https://nodejs.org/) 20.12 or newer. Run `npm ci --ignore-scripts` in this directory.
-2. Open the MCP beta in RepForge, start a pairing session, and copy its pairing code. Keep RepForge open during the session.
+2. Open the MCP beta in RepForge, start a pairing session, and copy its pairing code. You can switch to other apps unless the pairing screen says Android did not allow it. Swiping RepForge away ends the session.
 3. Give the local MCP process the code as `REPFORGE_MCP_PAIRING`. Configure your client to run `node` with the absolute path to this directory's `index.mjs` as its argument.
 4. Restart the server in your MCP client. Ask the assistant to list some recent workouts, then check your phone when it proposes a change.
 
