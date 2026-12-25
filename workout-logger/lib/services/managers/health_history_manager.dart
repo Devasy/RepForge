@@ -43,10 +43,12 @@ class HealthHistoryManager {
     final day = _midnight(anchor);
     switch (g) {
       case HealthGranularity.day:
-        return (start: day, end: day.add(const Duration(days: 1)));
+        return (start: day, end: DateTime(day.year, day.month, day.day + 1));
       case HealthGranularity.week:
-        final start = day.subtract(const Duration(days: 6));
-        return (start: start, end: day.add(const Duration(days: 1)));
+        return (
+          start: DateTime(day.year, day.month, day.day - 6),
+          end: DateTime(day.year, day.month, day.day + 1),
+        );
       case HealthGranularity.month:
         final start = DateTime(day.year, day.month, 1);
         final end = DateTime(day.year, day.month + 1, 1);
@@ -122,6 +124,144 @@ class HealthHistoryManager {
 
   // ── Sleep aggregation ─────────────────────────────────────────────────────────
 
+  /// Observed nightly totals ordered by local sleep end in [start, end).
+  Future<List<SleepDayBar>> sleepBarsInRange(
+    DateTime start,
+    DateTime end, {
+    DateTime? completedBy,
+  }) async {
+    if (!start.isBefore(end)) return const [];
+    final granted = await _granted();
+    if (!granted.contains(HealthReadType.sleep)) return const [];
+    return _readSleepBarsInRange(
+      start.toLocal(),
+      end.toLocal(),
+      completedBy: completedBy,
+    );
+  }
+
+  Future<List<SleepDayBar>> _readSleepBarsInRange(
+    DateTime start,
+    DateTime end, {
+    DateTime? completedBy,
+  }) async {
+    final periods = await _readSleepPeriods(start, end);
+    final byNight = _tallySleepPeriods(
+      periods,
+      start: start,
+      end: end,
+      completedBy: completedBy,
+    );
+    final dates = byNight.keys.toList()..sort();
+    return [for (final date in dates) byNight[date]!.toBar(date)];
+  }
+
+  /// Sleep on the local date of each workout, through the workout's start.
+  Future<Map<DateTime, SleepDayBar>> sleepBeforeWorkouts({
+    required DateTime start,
+    required DateTime end,
+    required Iterable<DateTime> workoutStarts,
+  }) async {
+    final workouts = workoutStarts.where((workout) {
+      return !workout.isBefore(start) && workout.isBefore(end);
+    }).toList();
+    if (workouts.isEmpty) return const {};
+    final granted = await _granted();
+    if (!granted.contains(HealthReadType.sleep)) return const {};
+
+    final periods = await _readSleepPeriods(start.toLocal(), end.toLocal());
+    final periodsByDate = <DateTime, List<SleepPeriod>>{};
+    for (final period in periods) {
+      final date = _midnight(period.end.toLocal());
+      periodsByDate.putIfAbsent(date, () => []).add(period);
+    }
+
+    final results = <DateTime, SleepDayBar>{};
+    for (final workout in workouts) {
+      final date = _midnight(workout.toLocal());
+      final sameDay = periodsByDate[date];
+      if (sameDay == null) continue;
+      final tally = _tallySleepPeriods(
+        sameDay,
+        start: start,
+        end: end,
+        completedBy: workout,
+      )[date];
+      if (tally != null) results[workout] = tally.toBar(date);
+    }
+    return results;
+  }
+
+  Future<List<SleepPeriod>> _readSleepPeriods(
+    DateTime start,
+    DateTime end,
+  ) async {
+    // Include intervals that started the evening before the first date.
+    final records = await _hc.readSleepSessions(
+      DateTime(start.year, start.month, start.day - 1),
+      DateTime(end.year, end.month, end.day + 1),
+    );
+    return records.where((period) => period.start.isBefore(period.end)).toList()
+      ..sort((a, b) {
+        final byDetail = _sleepDetail(b).compareTo(_sleepDetail(a));
+        if (byDetail != 0) return byDetail;
+        final byStart = a.start.compareTo(b.start);
+        return byStart == 0 ? b.end.compareTo(a.end) : byStart;
+      });
+  }
+
+  static Map<DateTime, _StageTally> _tallySleepPeriods(
+    Iterable<SleepPeriod> periods, {
+    required DateTime start,
+    required DateTime end,
+    DateTime? completedBy,
+  }) {
+    final byNight = <DateTime, _StageTally>{};
+    final covered = <_TimeSpan>[];
+    for (final period in periods) {
+      final endedAt = period.end.toLocal();
+      if (endedAt.isBefore(start) ||
+          !endedAt.isBefore(end) ||
+          (completedBy != null && endedAt.isAfter(completedBy))) {
+        continue;
+      }
+      final uncovered = _uncoveredSleepSpan(period, covered);
+      if (uncovered.isEmpty) continue;
+      covered.addAll(uncovered);
+      covered.sort((a, b) => a.start.compareTo(b.start));
+
+      final tally = byNight.putIfAbsent(_midnight(endedAt), _StageTally.new);
+      tally.add(period, spans: uncovered, endedAt: endedAt);
+    }
+
+    return byNight;
+  }
+
+  static int _sleepDetail(SleepPeriod period) {
+    if (period.stageTimeline.isNotEmpty) return 2;
+    return period.hasStages ? 1 : 0;
+  }
+
+  static List<_TimeSpan> _uncoveredSleepSpan(
+    SleepPeriod period,
+    List<_TimeSpan> covered,
+  ) {
+    final end = period.end;
+    var cursor = period.start;
+    final uncovered = <_TimeSpan>[];
+    for (final span in covered) {
+      if (!span.end.isAfter(cursor)) continue;
+      if (!span.start.isBefore(end)) break;
+      if (span.start.isAfter(cursor)) {
+        uncovered.add((start: cursor, end: span.start));
+      }
+      cursor = span.end;
+      if (!cursor.isBefore(end)) break;
+    }
+    if (cursor.isBefore(end)) uncovered.add((start: cursor, end: end));
+    return uncovered;
+  }
+
   /// Aggregated sleep-duration bars for [g] anchored at [anchor].
   /// Day/Week/Month → one bar per night; Year → 12 monthly averages.
   /// Bars are emitted for every calendar slot in range (zero-filled) so the
@@ -134,61 +274,54 @@ class HealthHistoryManager {
     if (!granted.contains(HealthReadType.sleep)) return const [];
 
     final r = rangeFor(anchor, g);
-    // Pad the end so sleep ending the morning after the last day is captured.
-    final periods =
-        await _hc.readSleepSessions(r.start, r.end.add(const Duration(hours: 12)));
-
-    // Group nightly totals by the day the session ENDS on (handles fragmented
-    // Pixel-Watch records — sum, don't max).
-    final byNight = <String, _StageTally>{};
-    for (final p in periods) {
-      final key = dateKey(p.end);
-      final t = byNight.putIfAbsent(key, () => _StageTally());
-      t.add(p);
-    }
+    final nights = await _readSleepBarsInRange(r.start, r.end);
 
     if (g == HealthGranularity.year) {
       // Average each month's nightly totals.
-      final byMonth = <int, List<_StageTally>>{};
-      byNight.forEach((key, tally) {
-        final d = DateTime.parse(key);
-        byMonth.putIfAbsent(d.month, () => []).add(tally);
-      });
+      final byMonth = <int, List<SleepDayBar>>{};
+      for (final night in nights) {
+        byMonth.putIfAbsent(night.date.month, () => []).add(night);
+      }
       return List.generate(12, (i) {
         final month = i + 1;
         final tallies = byMonth[month] ?? const [];
         final date = DateTime(_midnight(anchor).year, month, 1);
         if (tallies.isEmpty) {
-          return SleepDayBar(
-              date: date, totalMinutes: 0, deepMin: 0, remMin: 0, lightMin: 0, awakeMin: 0);
+          return _emptySleepBar(date);
         }
         final n = tallies.length;
         return SleepDayBar(
           date: date,
-          totalMinutes: tallies.fold(0, (s, t) => s + t.total) ~/ n,
-          deepMin: tallies.fold(0, (s, t) => s + t.deep) ~/ n,
-          remMin: tallies.fold(0, (s, t) => s + t.rem) ~/ n,
-          lightMin: tallies.fold(0, (s, t) => s + t.light) ~/ n,
-          awakeMin: tallies.fold(0, (s, t) => s + t.awake) ~/ n,
+          hasStageData: tallies.every((night) => night.hasStageData),
+          totalMinutes: tallies.fold(0, (s, t) => s + t.totalMinutes) ~/ n,
+          deepMin: tallies.fold(0, (s, t) => s + t.deepMin) ~/ n,
+          remMin: tallies.fold(0, (s, t) => s + t.remMin) ~/ n,
+          lightMin: tallies.fold(0, (s, t) => s + t.lightMin) ~/ n,
+          awakeMin: tallies.fold(0, (s, t) => s + t.awakeMin) ~/ n,
         );
       });
     }
 
     // Per-night bars for each day in the range.
-    final bars = <SleepDayBar>[];
-    for (var d = r.start; d.isBefore(r.end); d = d.add(const Duration(days: 1))) {
-      final t = byNight[dateKey(d)];
-      bars.add(SleepDayBar(
-        date: d,
-        totalMinutes: t?.total ?? 0,
-        deepMin: t?.deep ?? 0,
-        remMin: t?.rem ?? 0,
-        lightMin: t?.light ?? 0,
-        awakeMin: t?.awake ?? 0,
-      ));
-    }
-    return bars;
+    final byDate = {for (final night in nights) night.date: night};
+    return [
+      for (
+        var d = r.start;
+        d.isBefore(r.end);
+        d = DateTime(d.year, d.month, d.day + 1)
+      )
+        byDate[d] ?? _emptySleepBar(d),
+    ];
   }
+
+  static SleepDayBar _emptySleepBar(DateTime date) => SleepDayBar(
+    date: date,
+    totalMinutes: 0,
+    deepMin: 0,
+    remMin: 0,
+    lightMin: 0,
+    awakeMin: 0,
+  );
 
   // ── HR aggregation ────────────────────────────────────────────────────────────
 
@@ -208,7 +341,11 @@ class HealthHistoryManager {
 
     if (g == HealthGranularity.week) {
       final bars = <HrRangeBar>[];
-      for (var d = r.start; d.isBefore(r.end); d = d.add(const Duration(days: 1))) {
+      for (
+        var d = r.start;
+        d.isBefore(r.end);
+        d = DateTime(d.year, d.month, d.day + 1)
+      ) {
         final snap = await hrDay(d);
         bars.add(HrRangeBar(
           date: d,
@@ -234,7 +371,11 @@ class HealthHistoryManager {
 
     if (g == HealthGranularity.month) {
       final bars = <HrRangeBar>[];
-      for (var d = r.start; d.isBefore(r.end); d = d.add(const Duration(days: 1))) {
+      for (
+        var d = r.start;
+        d.isBefore(r.end);
+        d = DateTime(d.year, d.month, d.day + 1)
+      ) {
         final vals = byDay[dateKey(d)] ?? const [];
         bars.add(_rangeBar(d, '${d.day}', vals));
       }
@@ -278,19 +419,84 @@ class HealthHistoryManager {
   String _monthLabel(int month) => _months[month - 1];
 }
 
-/// Accumulates stage minutes for one night across fragmented records.
+typedef _TimeSpan = ({DateTime start, DateTime end});
+
+/// Accumulates stage minutes for one night across disjoint sleep spans.
 class _StageTally {
   int total = 0;
   int deep = 0;
   int rem = 0;
   int light = 0;
   int awake = 0;
+  DateTime? latestEnd;
+  bool hasStageData = true;
 
-  void add(SleepPeriod p) {
-    total += p.minutes;
-    deep += p.deepMinutes ?? 0;
-    rem += p.remMinutes ?? 0;
-    light += p.lightMinutes ?? 0;
-    awake += p.awakeMinutes ?? 0;
+  void add(
+    SleepPeriod period, {
+    required List<_TimeSpan> spans,
+    required DateTime endedAt,
+  }) {
+    if (latestEnd == null || endedAt.isAfter(latestEnd!)) latestEnd = endedAt;
+    final uncovered = spans.fold(0, (sum, span) {
+      return sum + span.end.difference(span.start).inMicroseconds;
+    });
+    final duration = period.end.difference(period.start).inMicroseconds;
+
+    if (period.stageTimeline.isNotEmpty) {
+      final stages = period.stageTimeline.toList()
+        ..sort((a, b) => a.start.compareTo(b.start));
+      final stageMicros = {'deep': 0, 'rem': 0, 'light': 0, 'awake': 0};
+      for (final span in spans) {
+        var cursor = span.start;
+        for (final stage in stages) {
+          final previous = stageMicros[stage.stage];
+          if (previous == null || !stage.end.isAfter(cursor)) continue;
+          if (!stage.start.isBefore(span.end)) break;
+          final start = cursor.isAfter(stage.start) ? cursor : stage.start;
+          final end = span.end.isBefore(stage.end) ? span.end : stage.end;
+          if (!start.isBefore(end)) continue;
+          stageMicros[stage.stage] =
+              previous + end.difference(start).inMicroseconds;
+          cursor = end;
+        }
+      }
+      int minutes(int micros) => Duration(microseconds: micros).inMinutes;
+      final staged = stageMicros.values.fold(0, (sum, micros) => sum + micros);
+      final awakeMicros = stageMicros['awake']!;
+      hasStageData = hasStageData && staged == uncovered;
+      deep += minutes(stageMicros['deep']!);
+      rem += minutes(stageMicros['rem']!);
+      light += minutes(stageMicros['light']!);
+      awake += minutes(awakeMicros);
+      // Count unstaged time as the recorded span, minus any observed awake time.
+      total += minutes(uncovered - awakeMicros);
+      return;
+    }
+
+    // Keep stage totals for complete periods. When a partial record only has
+    // stage totals, its overlap cannot be assigned to any specific stage.
+    int prorate(int? minutes) => (minutes ?? 0) * uncovered ~/ duration;
+    final addedDeep = prorate(period.deepMinutes);
+    final addedRem = prorate(period.remMinutes);
+    final addedLight = prorate(period.lightMinutes);
+    hasStageData = hasStageData && period.hasStages;
+    deep += addedDeep;
+    rem += addedRem;
+    light += addedLight;
+    awake += prorate(period.awakeMinutes);
+    total += period.hasStages
+        ? addedDeep + addedRem + addedLight
+        : Duration(microseconds: uncovered).inMinutes;
   }
+
+  SleepDayBar toBar(DateTime date) => SleepDayBar(
+    date: date,
+    endedAt: latestEnd,
+    hasStageData: hasStageData,
+    totalMinutes: total,
+    deepMin: deep,
+    remMin: rem,
+    lightMin: light,
+    awakeMin: awake,
+  );
 }
