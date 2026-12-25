@@ -172,6 +172,76 @@ void main() {
       expect((result['total_volume'] as num) > 0, isTrue);
     });
 
+    test(
+      'date-only range includes final afternoon and excludes next midnight',
+      () async {
+        provider.sessions.addAll([
+          benchSession(DateTime(2026, 5, 31, 23, 59), 65).copyWith(
+            importSource: {'rawRecord': {'notes': 'Private imported notes'}},
+          ),
+          benchSession(DateTime(2026, 5, 31, 14), 60),
+          benchSession(DateTime(2026, 6, 1), 70),
+        ]);
+        final result = await tools.handleCall(
+          FunctionCall('get_workouts_in_range', {
+            'start_date': '2026-05-31',
+            'end_date': '2026-05-31',
+            'limit': 1,
+          }),
+        );
+        expect(result['session_count'], 2);
+        expect(result['truncated'], isTrue);
+        final session = (result['sessions'] as List).single as Map;
+        expect(session['date'], '2026-05-31');
+        expect(session['is_imported'], isTrue);
+        expect(session, isNot(contains('import_source')));
+      },
+    );
+
+    test('unassisted rep goals cite the qualifying set', () async {
+      const exerciseId = 'pull_ups';
+      provider.sessions.add(
+        WorkoutSession(
+          id: 'pull-scope',
+          date: DateTime(2026, 5, 31, 14),
+          duration: 20,
+          exercises: [
+            ExerciseLog(
+              exerciseId: exerciseId,
+              sets: [
+                WorkoutSet(weight: 5, assistWeight: 5, reps: 13),
+                WorkoutSet(weight: 0, assistWeight: 0, reps: 7),
+              ],
+            ),
+          ],
+        ),
+      );
+      await provider.createTarget(
+        exerciseId: exerciseId,
+        type: 'reps',
+        targetValue: 15,
+      );
+      final result = await tools.handleCall(
+        FunctionCall('get_goal_progress', {
+          'exercise_name': 'Pull-ups',
+          'load_scope': 'unassisted',
+        }),
+      );
+      final goal = (result['goals'] as List).single as Map;
+      expect(goal['current_value'], 7);
+      expect(goal['load_scope'], 'unassisted');
+      expect(goal['observed_set'], containsPair('date', '2026-05-31'));
+      expect(goal['estimated_completion'], isNull);
+
+        final pr = await tools.handleCall(
+          FunctionCall('get_personal_records', {
+            'exercise_name': 'Pull-ups',
+            'load_scope': 'unassisted',
+          }),
+        );
+        expect(pr['personal_record'], containsPair('best_reps', 7));
+    });
+
     test('get_routine_performance returns sessions logged against the routine',
         () async {
       final result = await tools.handleCall(

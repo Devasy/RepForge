@@ -58,7 +58,35 @@ void main() {
   test('returns error map instead of throwing on invalid SQL', () async {
     final service = SqlQueryService(dbPath);
     final result = await service.runQuery('SELECT * FROM does_not_exist');
-    expect(result['error'], isNotNull);
+    expect(result['error'], contains('no such table: does_not_exist'));
+  });
+
+  test('retries a read after an exclusive write lock clears', () async {
+    final service = SqlQueryService(dbPath);
+
+    late Future<Map<String, Object?>> pendingRead;
+    await seedDb.transaction((txn) async {
+      await txn.insert('widgets', {'id': 3, 'name': 'baz'});
+      pendingRead = service.runQuery('SELECT name FROM widgets WHERE id = 3');
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+    }, exclusive: true);
+
+    final result = await pendingRead;
+    expect(result['error'], isNull);
+    expect(result['rows'], [
+      {'name': 'baz'},
+    ]);
+  });
+
+  test('reports busy when an exclusive write lock persists', () async {
+    final service = SqlQueryService(dbPath);
+
+    final result = await seedDb.transaction((txn) {
+      return service.runQuery('SELECT * FROM widgets');
+    }, exclusive: true);
+
+    expect(result['error'], contains('database is busy'));
+    expect((await seedDb.rawQuery('SELECT * FROM widgets')).length, 2);
   });
 
   for (final query in const [

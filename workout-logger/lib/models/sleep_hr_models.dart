@@ -178,6 +178,12 @@ class HrDaySnapshot {
 /// One aggregated sleep bar (a night, or a month in the year view).
 class SleepDayBar {
   final DateTime date;
+
+  /// Latest observed sleep end for a nightly bar.
+  final DateTime? endedAt;
+
+  /// Whether every contributing sleep fragment includes stage data.
+  final bool hasStageData;
   final int totalMinutes;
   final int deepMin;
   final int remMin;
@@ -186,6 +192,8 @@ class SleepDayBar {
 
   const SleepDayBar({
     required this.date,
+    this.endedAt,
+    this.hasStageData = false,
     required this.totalMinutes,
     required this.deepMin,
     required this.remMin,
