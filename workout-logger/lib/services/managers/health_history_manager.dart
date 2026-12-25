@@ -170,19 +170,13 @@ class HealthHistoryManager {
     if (!granted.contains(HealthReadType.sleep)) return const {};
 
     final periods = await _readSleepPeriods(start.toLocal(), end.toLocal());
-    final periodsByDate = <DateTime, List<SleepPeriod>>{};
-    for (final period in periods) {
-      final date = _midnight(period.end.toLocal());
-      periodsByDate.putIfAbsent(date, () => []).add(period);
-    }
-
     final results = <DateTime, SleepDayBar>{};
     for (final workout in workouts) {
       final date = _midnight(workout.toLocal());
-      final sameDay = periodsByDate[date];
-      if (sameDay == null) continue;
+      // Records ending on earlier dates can claim overlapping sleep first.
+      final earliest = DateTime(date.year, date.month, date.day - 2);
       final tally = _tallySleepPeriods(
-        sameDay,
+        periods.where((period) => !period.end.toLocal().isBefore(earliest)),
         start: start,
         end: end,
         completedBy: workout,

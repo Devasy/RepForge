@@ -6,6 +6,7 @@ import '../../theme/app_theme.dart';
 import '../widgets/rf_shell.dart';
 import '../widgets/rf_dialogs.dart';
 import 'mcp_timeline.dart';
+import 'mcp_timeline_details.dart';
 import 'mcp_timeline_tile.dart';
 
 /// An AI Coach conversation fed by a paired desktop assistant.
@@ -76,6 +77,12 @@ class McpActivityChat extends StatelessWidget {
                     key: ValueKey(events[index].id),
                     event: events[index],
                     isLast: index == events.length - 1,
+                    onOpen: () => showMcpEventDetails(
+                      context,
+                      event: events[index],
+                      activity: activity,
+                      chatId: chatId,
+                    ),
                   ),
                 ),
               ),

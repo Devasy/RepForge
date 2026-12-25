@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:repforge/models/models.dart';
 import 'package:repforge/screens/mcp/mcp_timeline.dart';
+import 'package:repforge/services/mcp/mcp_activity.dart';
+
+import 'test_utils/mock_storage_service.dart';
 
 ChatMessage _entry(String tool, String text) =>
     ChatMessage(role: 'model', text: text, toolCalls: [tool]);
@@ -25,6 +28,57 @@ void main() {
     ]);
     expect(events.single.request['query'], 'SELECT 1');
     expect(events.single.summary, '1 row');
+  });
+
+  test('overlapping older reads are never matched by guesswork', () {
+    const tool = 'get_exercise_performance';
+    final events = buildMcpTimeline([
+      _entry(tool, 'Called\n{"exercise_name":"Pull-ups"}'),
+      _entry(tool, 'Called\n{"exercise_name":"Squat"}'),
+      _entry(tool, 'Result\n{"exercise":"Squat"}'),
+      _entry(tool, 'Result\n{"exercise":"Pull-ups"}'),
+      _entry(tool, 'Called\n{"exercise_name":"Dips"}'),
+      _entry(tool, 'Result\n{"session_count":2}'),
+    ]);
+    expect(events, hasLength(5));
+    expect(events.first.result, isEmpty);
+    expect(events[2].headline, 'Checked Squat');
+    expect(events.last.headline, 'Checked Dips');
+    expect(events.last.summary, '2 workouts');
+  });
+
+  test('a change too long to preview stays one step', () async {
+    final storage = MockStorageService();
+    final activity = McpActivityStore(storage);
+    addTearDown(activity.dispose);
+    final id = activity.beginSession();
+    const tool = 'create_training_program';
+    await activity.record(
+      id,
+      title: 'Approval requested',
+      tool: tool,
+      details: {
+        'operation_id': 'op-1',
+        'arguments': {
+          'weeks': [for (var i = 0; i < 12; i++) 'x' * 1900],
+        },
+      },
+    );
+    await activity.record(
+      id,
+      title: 'Applied',
+      tool: tool,
+      details: {'operation_id': 'op-1'},
+    );
+
+    final messages = [
+      for (final m in activity.chats.single.messages)
+        ChatMessage.fromJson(m.toJson()),
+    ];
+    expect(messages.first.text, endsWith('…'));
+    final event = buildMcpTimeline(messages).single;
+    expect(event.state, McpEventState.done);
+    expect(event.summary, 'Saved');
   });
 
   test('a change moves through approval as one step', () {

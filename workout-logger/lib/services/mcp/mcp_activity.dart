@@ -12,6 +12,9 @@ import '../interfaces/storage_service_interface.dart';
 abstract class McpBetaController extends ChangeNotifier {
   String? get pairingCode;
   bool get isActive;
+
+  /// False when Android refused the background service for this pairing.
+  bool get survivesAppSwitch => true;
   List<McpApproval> get pendingApprovals;
   McpActivityStore get activity;
 
@@ -163,6 +166,10 @@ class McpActivityStore extends ChangeNotifier {
           ? safeTitle
           : '$safeTitle\n${_limit(preview, _maxPreview)}',
       toolCalls: [_redact(tool, secrets ?? const [])],
+      operationId: switch (details) {
+        {'operation_id': final String id} => _redact(id, secrets ?? const []),
+        _ => null,
+      },
     );
     await _append(sessionId, message);
   });

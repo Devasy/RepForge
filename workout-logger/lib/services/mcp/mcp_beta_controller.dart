@@ -25,6 +25,8 @@ class LiveMcpBetaController extends McpBetaController
   Uri? _pairing;
   bool _disposed = false;
   bool _survivesBackground = false;
+  bool _enteringBackground = false;
+  bool _pausedWhileEntering = false;
   int _notifiedPending = 0;
 
   LiveMcpBetaController(
@@ -41,6 +43,9 @@ class LiveMcpBetaController extends McpBetaController
 
   @override
   bool get isActive => _pairing != null;
+
+  @override
+  bool get survivesAppSwitch => _survivesBackground || _enteringBackground;
 
   @override
   List<McpApproval> get pendingApprovals => [
@@ -107,6 +112,7 @@ class LiveMcpBetaController extends McpBetaController
         );
       }
       _pairing = pairing;
+      _enteringBackground = true;
       _changed();
       await _enterBackgroundMode(server);
     } catch (_) {
@@ -133,6 +139,7 @@ class LiveMcpBetaController extends McpBetaController
     _session = null;
     session?.close();
     _survivesBackground = false;
+    _enteringBackground = _pausedWhileEntering = false;
     _notifiedPending = 0;
     unawaited(_background.stop());
     final activitySession = _activitySession;
@@ -168,7 +175,11 @@ class LiveMcpBetaController extends McpBetaController
       onDisconnect: () => unawaited(stop()),
     );
     if (identical(_server, server)) {
+      final leftMeanwhile = _pausedWhileEntering;
+      _enteringBackground = _pausedWhileEntering = false;
       _survivesBackground = survives;
+      if (leftMeanwhile && !survives) await stop();
+      _changed();
     } else if (_server == null) {
       await _background.stop();
     }
@@ -189,6 +200,12 @@ class LiveMcpBetaController extends McpBetaController
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_enteringBackground && state != AppLifecycleState.detached) {
+      // Decide once the service has started or been refused.
+      if (state == AppLifecycleState.paused) _pausedWhileEntering = true;
+      if (state == AppLifecycleState.resumed) _pausedWhileEntering = false;
+      return;
+    }
     final suspended = state == AppLifecycleState.paused && !_survivesBackground;
     if (suspended || state == AppLifecycleState.detached) {
       unawaited(stop());

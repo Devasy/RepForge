@@ -110,7 +110,8 @@ String _sentence(String tool) {
 List<McpTimelineEvent> buildMcpTimeline(List<ChatMessage> messages) {
   final events = <McpTimelineEvent>[];
   final writes = <String, McpTimelineEvent>{};
-  final openReads = <String, List<McpTimelineEvent>>{};
+  final reads = <String, McpTimelineEvent>{};
+  final legacy = _legacyReads(messages);
   for (final message in messages) {
     final tool = message.toolCalls?.firstOrNull;
     if (tool == null) {
@@ -125,18 +126,11 @@ List<McpTimelineEvent> buildMcpTimeline(List<ChatMessage> messages) {
     final title = split < 0 ? message.text : message.text.substring(0, split);
     final body = split < 0 ? '' : message.text.substring(split + 1);
     final details = _decode(body);
-    final operation = details['operation_id'];
-    final open = openReads[tool];
-    final isReadEnd = title == 'Result' || title == 'Failed';
+    final operation = message.operationId ?? details['operation_id'];
 
-    var event = operation is String ? writes[operation] : null;
-    if (event == null &&
-        operation == null &&
-        isReadEnd &&
-        open != null &&
-        open.isNotEmpty) {
-      event = open.removeAt(0);
-    }
+    var event = operation is String
+        ? writes[operation]
+        : reads[legacy[message.id]];
     if (event == null) {
       event = McpTimelineEvent(
         id: message.id,
@@ -145,11 +139,38 @@ List<McpTimelineEvent> buildMcpTimeline(List<ChatMessage> messages) {
       );
       events.add(event);
       if (operation is String) writes[operation] = event;
-      if (title == 'Called') openReads.putIfAbsent(tool, () => []).add(event);
+      if (title == 'Called') reads[message.id] = event;
     }
     _apply(event, title, body, details);
   }
   return events;
+}
+
+/// Older chats stored requests and results without a call ID.
+/// Maps a result to its request only when no other read of that tool was open.
+Map<String, String> _legacyReads(List<ChatMessage> messages) {
+  final pairs = <String, String>{};
+  final open = <String, List<String>>{};
+  final unmatched = <String, int>{};
+  for (final message in messages) {
+    final tool = message.toolCalls?.firstOrNull;
+    if (tool == null) continue;
+    final title = message.text.split('\n').first;
+    final waiting = open.putIfAbsent(tool, () => []);
+    if (title == 'Called') {
+      waiting.add(message.id);
+    } else if (waiting.isNotEmpty && (title == 'Result' || title == 'Failed')) {
+      if (waiting.length == 1) {
+        pairs[message.id] = waiting.single;
+        waiting.clear();
+        continue;
+      }
+      final count = (unmatched[tool] ?? 0) + 1;
+      unmatched[tool] = count == waiting.length ? 0 : count;
+      if (count == waiting.length) waiting.clear();
+    }
+  }
+  return pairs;
 }
 
 void _apply(
@@ -162,7 +183,7 @@ void _apply(
     'Result' || 'Completed' => (McpEventState.done, 'Done'),
     'Applied' => (McpEventState.done, 'Saved'),
     'Failed' => (McpEventState.failed, 'Did not work'),
-    'Called' => (McpEventState.waiting, 'Running'),
+    'Called' => (McpEventState.info, 'Asked'),
     'Approval requested' => (
       McpEventState.waiting,
       'Waiting for your approval',

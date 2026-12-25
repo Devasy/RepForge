@@ -32,7 +32,7 @@ RepForge helps you record what you did, see what changed, and decide what to do 
 
 ### Connect a desktop assistant with MCP (beta)
 
-Open **Profile → Desktop AI access (beta)** on Android and start a pairing session. Connect your computer to the same local network. You can use other apps while pairing is on. Use the temporary pairing code with the [RepForge desktop companion](tools/repforge-mcp/README.md) to connect Codex, Claude Code, or Antigravity. The companion uses the desktop assistant's model configuration, so this feature has no RepForge Gemini key requirement.
+Open **Profile → Desktop AI access (beta)** on Android and start a pairing session. Connect your computer to the same local network. You can use other apps while pairing is on, unless the pairing screen says Android did not allow it. Use the temporary pairing code with the [RepForge desktop companion](tools/repforge-mcp/README.md) to connect Codex, Claude Code, or Antigravity. The companion uses the desktop assistant's model configuration, so this feature has no RepForge Gemini key requirement.
 
 The paired assistant can request the same tools and data the RepForge Coach can access, including available Health Connect data. The assistant may send tool results to its model provider. RepForge asks for approval on the phone before applying changes to programs, routines, or exercises. After approving a proposal, ask the assistant to check the operation status if it has paused.
 

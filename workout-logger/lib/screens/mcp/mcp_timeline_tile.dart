@@ -5,24 +5,27 @@ import '../../genui/a2ui.dart';
 import '../../models/models.dart';
 import '../../theme/app_theme.dart';
 import 'mcp_timeline.dart';
-import 'mcp_timeline_details.dart';
 
 const _iconBox = 28.0;
 
 /// One step on the session's line. Tapping a tool step opens its details.
 class McpTimelineTile extends StatelessWidget {
-  const McpTimelineTile({super.key, required this.event, required this.isLast});
+  const McpTimelineTile({
+    super.key,
+    required this.event,
+    required this.isLast,
+    required this.onOpen,
+  });
 
   final McpTimelineEvent event;
   final bool isLast;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
     final report = event.report;
     return InkWell(
-      onTap: event.hasDetails
-          ? () => showMcpEventDetails(context, event)
-          : null,
+      onTap: event.hasDetails ? onOpen : null,
       borderRadius: BorderRadius.circular(AppRadius.sm),
       child: Stack(
         children: [

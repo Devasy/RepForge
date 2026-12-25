@@ -17,6 +17,7 @@ import android.os.PowerManager
 class McpPairingService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private var promoted = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -35,11 +36,14 @@ class McpPairingService : Service() {
             } else {
                 startForeground(STATUS_ID, statusNotification())
             }
+            promoted = true
             holdLocks()
         } catch (_: RuntimeException) {
-            // Android can refuse a foreground service. End the pairing visibly.
-            onDisconnect?.invoke()
-            stopSelf()
+            // Android can refuse a foreground service. A failed refresh keeps the running one.
+            if (!promoted) {
+                onDisconnect?.invoke()
+                stopSelf()
+            }
         }
         return START_NOT_STICKY
     }

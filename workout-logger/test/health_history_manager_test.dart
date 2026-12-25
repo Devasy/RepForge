@@ -390,6 +390,40 @@ void main() {
     });
   });
 
+  test('overlap across midnight counts the same before a workout', () async {
+    final date = DateTime(2026, 6, 2);
+    final start = DateTime(2026, 6);
+    final end = DateTime(2026, 6, 3);
+    final workout = DateTime(2026, 6, 2, 1);
+    final mgr = HealthHistoryManager(
+      RangedStubHcService(
+        granted: {HealthReadType.sleep},
+        sleep: [
+          SleepPeriod(
+            start: DateTime(2026, 6, 1, 22),
+            end: DateTime(2026, 6, 1, 23, 50),
+          ),
+          SleepPeriod(
+            start: DateTime(2026, 6, 1, 23),
+            end: DateTime(2026, 6, 2, 0, 10),
+          ),
+        ],
+      ),
+      MockStorageService(),
+    );
+
+    final bars = await mgr.sleepBarsInRange(start, end);
+    final before = await mgr.sleepBeforeWorkouts(
+      start: start,
+      end: end,
+      workoutStarts: [workout],
+    );
+
+    final total = bars.singleWhere((bar) => bar.date == date).totalMinutes;
+    expect(total, 20);
+    expect(before[workout]!.totalMinutes, total);
+  });
+
   group('hrBars (week, full-sample path)', () {
     test('builds per-day min/max from HR samples and zero-fills', () async {
       final hc = RangedStubHcService(

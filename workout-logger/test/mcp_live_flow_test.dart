@@ -157,6 +157,54 @@ void main() {
     );
   }
 
+  for (final serviceStarts in [true, false]) {
+    test(
+      'leaving during startup ${serviceStarts ? 'keeps' : 'ends'} the pairing',
+      () async {
+        const channel = MethodChannel('repforge/mcp_pairing');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        final serviceResult = Completer<bool>();
+        messenger.setMockMethodCallHandler(
+          channel,
+          (call) async =>
+              call.method == 'startBackground' ? serviceResult.future : null,
+        );
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        final storage = MockStorageService();
+        final provider = WorkoutProvider(
+          storage,
+          mlService: MockMLService(),
+          programManager: ProgramManager(storage),
+        );
+        addTearDown(provider.dispose);
+        final controller = LiveMcpBetaController(
+          CoachToolService(
+            workoutProvider: provider,
+            prManager: PRManager(storage),
+          ),
+          McpActivityStore(storage),
+          resolveAddress: () async => InternetAddress.loopbackIPv4,
+        );
+        addTearDown(controller.dispose);
+        final active = Completer<void>();
+        controller.addListener(() {
+          if (controller.isActive && !active.isCompleted) active.complete();
+        });
+        final start = controller.start(saveActivity: false);
+        await active.future;
+
+        controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+        await pumpEventQueue();
+        expect(controller.isActive, isTrue);
+
+        serviceResult.complete(serviceStarts);
+        await start;
+        expect(controller.isActive, serviceStarts);
+      },
+    );
+  }
+
   test(
     'live pairing runs Coach reads and approved writes and saves activity',
     () async {

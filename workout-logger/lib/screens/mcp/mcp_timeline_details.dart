@@ -1,13 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../services/mcp/mcp_activity.dart';
 import '../../theme/app_theme.dart';
 import 'mcp_timeline.dart';
 
 /// Opens what one step asked for and found.
 Future<void> showMcpEventDetails(
-  BuildContext context,
-  McpTimelineEvent event,
-) => showModalBottomSheet<void>(
+  BuildContext context, {
+  required McpTimelineEvent event,
+  required McpActivityStore activity,
+  required String chatId,
+}) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
   showDragHandle: true,
@@ -16,22 +19,41 @@ Future<void> showMcpEventDetails(
     expand: false,
     initialChildSize: 0.6,
     maxChildSize: 0.95,
-    builder: (_, controller) => ListView(
-      controller: controller,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        0,
-        AppSpacing.md,
-        AppSpacing.lg,
-      ),
-      children: [
-        _SheetHeader(event: event),
-        const SizedBox(height: AppSpacing.md),
-        _Details(event: event),
-      ],
+    builder: (_, controller) => ListenableBuilder(
+      listenable: activity,
+      builder: (_, _) {
+        final current = _latest(activity, chatId, event);
+        return ListView(
+          controller: controller,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            0,
+            AppSpacing.md,
+            AppSpacing.lg,
+          ),
+          children: [
+            _SheetHeader(event: current),
+            const SizedBox(height: AppSpacing.md),
+            _Details(event: current),
+          ],
+        );
+      },
     ),
   ),
 );
+
+/// Falls back to the opened step once its chat is deleted or trimmed.
+McpTimelineEvent _latest(
+  McpActivityStore activity,
+  String chatId,
+  McpTimelineEvent opened,
+) {
+  final chat = activity.chats.where((chat) => chat.id == chatId).firstOrNull;
+  return buildMcpTimeline(chat?.messages ?? const [])
+          .where((event) => event.id == opened.id)
+          .firstOrNull ??
+      opened;
+}
 
 class _SheetHeader extends StatelessWidget {
   const _SheetHeader({required this.event});
