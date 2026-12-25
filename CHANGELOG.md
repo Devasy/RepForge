@@ -9,7 +9,7 @@ User-facing changes. Follow [the changelog format](docs/changelog-format.md).
 ### Features added
 
 - Read desktop AI activity as a timeline that says what was looked up, what was found and which changes you approved. The raw data is still one tap away.
-- Get a notification when a desktop AI change is waiting for your review.
+- Get a notification when a desktop AI change is waiting for your review, if you allow notifications. You can always find it under Changes to review on the pairing screen.
 
 ### Changes
 
