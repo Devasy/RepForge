@@ -143,6 +143,47 @@ void main() {
     expect(inSheet('Expired before review'), findsOneWidget);
   });
 
+  testWidgets('an open step updates after its request is trimmed', (
+    tester,
+  ) async {
+    final controller = _Controller();
+    addTearDown(controller.dispose);
+    final activity = controller.activity;
+    final id = activity.beginSession();
+    Future<void> record(String title) => activity.record(
+      id,
+      title: title,
+      tool: 'create_routine',
+      details: {'operation_id': 'op-1'},
+    );
+    await record('Approval requested');
+    await _mount(tester, controller);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('MCP activity'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create routine'));
+    await tester.pumpAndSettle();
+
+    for (var i = 0; i < 249; i++) {
+      await activity.record(
+        id,
+        title: 'Result',
+        tool: 'get_all_routines',
+        details: const {},
+      );
+    }
+    await record('Approval expired');
+    await tester.pumpAndSettle();
+
+    expect(activity.chats.single.messages, hasLength(250));
+    Finder inSheet(String text) => find.descendant(
+      of: find.byType(DraggableScrollableSheet),
+      matching: find.textContaining(text),
+    );
+    expect(inSheet('Waiting for your approval'), findsNothing);
+    expect(inSheet('Expired before review'), findsOneWidget);
+  });
+
   testWidgets('saved activity opens as a chat without a composer', (
     tester,
   ) async {

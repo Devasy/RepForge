@@ -13,7 +13,7 @@ User-facing changes. Follow [the changelog format](docs/changelog-format.md).
 
 ### Changes
 
-- Keep desktop AI pairing on while you use other apps. Disconnect any time from the notification. If Android does not allow it, the pairing screen tells you to keep RepForge open.
+- Keep desktop AI pairing on while you use other apps. Disconnect any time with Stop pairing on the pairing screen, or from the notification if you allow notifications. If Android does not let pairing run in the background, the pairing screen tells you to keep RepForge open.
 - Let AI Coach and desktop AI answer questions about your training history with fewer lookups.
 
 ### Fixes

@@ -133,7 +133,8 @@ List<McpTimelineEvent> buildMcpTimeline(List<ChatMessage> messages) {
         : reads[legacy[message.id]];
     if (event == null) {
       event = McpTimelineEvent(
-        id: message.id,
+        // Old messages are trimmed, so a change keeps its operation's ID.
+        id: operation is String ? operation : message.id,
         time: message.timestamp,
         tool: tool,
       );
